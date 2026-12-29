@@ -23,6 +23,12 @@ func _run_checks() -> void:
     if scene.get("hud") == null or not (scene.get("hud") is Label):
         _fail("Gameplay HUD is missing.")
         return
+    if scene.get("gyro_button") == null or not (scene.get("gyro_button") is Button):
+        _fail("Gyroscope steering toggle is missing.")
+        return
+    if scene.get("touch_accel") == null or scene.get("touch_brake") == null:
+        _fail("Touch accelerator or brake state is missing.")
+        return
 
     var mesh_count := _count_meshes(scene)
     if mesh_count < 200:
