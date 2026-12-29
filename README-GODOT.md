@@ -39,3 +39,9 @@ Every successful run of the **Nepal Jungle Drive — Android and Windows Builds*
 Open the repository's Actions tab, select the latest successful build workflow, scroll to **Artifacts**, and download the required ZIP. Extract the ZIP to get the APK or EXE. Artifacts are retained for 30 days.
 
 The Android APK is currently a debug/test build. A signed public release requires a private release keystore configured as GitHub Actions secrets; never commit the keystore or its passwords. The Windows EXE is a development build and may show a SmartScreen warning because it is not code-signed.
+
+
+### Route gameplay
+- Four route checkpoints with a route-completion objective.
+- Driving HUD includes gear, fuel, distance and road-surface status.
+- Fuel use is tied to driving distance; empty fuel prevents further acceleration.

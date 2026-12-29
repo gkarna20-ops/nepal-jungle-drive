@@ -25,6 +25,12 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Front and rear registration plates use Nepali script and numerals (sample Koshi Province registration: `को १-०१-००१ च १२३४`). Replace this sample with a user-selected registration before a public release.
 - A steering-wheel visual indicator rotates with the steering input; the existing left/right touch buttons and optional tilt steering remain available.
 
+## Playable route systems
+- Four visible route checkpoint gates are placed along the mountain road; passing them advances the route objective.
+- Driving HUD reports gear state, fuel level, distance, road/off-road state and checkpoint progress.
+- Fuel decreases with driven distance and the vehicle cannot accelerate once the tank is empty.
+- Rear lamps remain visible as tail lights and brighten while braking.
+
 ## Current implementation scope
 - The current branch contains a procedural prototype. Procedural scenery and simple meshes are not equivalent to professionally authored photorealistic 3D assets.
 - This batch improves the playable foundation and mobile controls; full photorealism still requires production vehicle/environment models, PBR texture sets, authored audio, route content and device-side visual profiling.

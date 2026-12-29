@@ -41,6 +41,12 @@ func _run_checks() -> void:
     if scene.get("touch_accel") == null or scene.get("touch_brake") == null:
         _fail("Touch accelerator or brake state is missing.")
         return
+    if scene.get("checkpoint_gates") == null or scene.get("checkpoint_gates").size() != 4:
+        _fail("Route checkpoint gates are missing.")
+        return
+    if float(scene.get("fuel")) < 99.0 or scene.get("mission_complete") == null:
+        _fail("Fuel and mission progression systems are missing.")
+        return
 
     var mesh_count := _count_meshes(scene)
     if mesh_count < 200:

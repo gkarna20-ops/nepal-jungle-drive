@@ -28,12 +28,18 @@ var brake_lights: Array[MeshInstance3D] = []
 var plate_nodes: Array[Label3D] = []
 var steering_visual: Button
 var distance := 0.0
+var fuel := 100.0
+var checkpoint_index := 0
+var checkpoint_z := -160.0
+var mission_complete := false
+var checkpoint_gates: Array[Node3D] = []
 
 func _ready() -> void:
     randomize()
     _make_world()
     _make_terrain()
     _make_road()
+    _make_checkpoint_gates()
     _make_forest()
     _make_vehicle()
     _make_camera()
@@ -144,6 +150,47 @@ func _make_road() -> void:
             line.position = center + Vector3(side * (ROAD_WIDTH * 0.47), 0.16, 0)
             line.material_override = edge_mat
             add_child(line)
+
+func _make_checkpoint_gates() -> void:
+    var post_mat := StandardMaterial3D.new()
+    post_mat.albedo_color = Color("#d7a94c")
+    post_mat.metallic = 0.28
+    post_mat.roughness = 0.42
+    var beam_mat := StandardMaterial3D.new()
+    beam_mat.albedo_color = Color("#263d48")
+    beam_mat.metallic = 0.35
+    for index in range(4):
+        var z := -160.0 - float(index) * 160.0
+        var gate := Node3D.new()
+        gate.position = Vector3(_road_x(z), -0.2, z)
+        var left_post := MeshInstance3D.new()
+        var post_mesh := BoxMesh.new()
+        post_mesh.size = Vector3(0.38, 4.0, 0.38)
+        left_post.mesh = post_mesh
+        left_post.position = Vector3(-6.0, 2.0, 0)
+        left_post.material_override = post_mat
+        gate.add_child(left_post)
+        var right_post := MeshInstance3D.new()
+        right_post.mesh = post_mesh
+        right_post.position = Vector3(6.0, 2.0, 0)
+        right_post.material_override = post_mat
+        gate.add_child(right_post)
+        var beam := MeshInstance3D.new()
+        var beam_mesh := BoxMesh.new()
+        beam_mesh.size = Vector3(12.4, 0.42, 0.5)
+        beam.mesh = beam_mesh
+        beam.position.y = 4.0
+        beam.material_override = beam_mat
+        gate.add_child(beam)
+        var sign := Label3D.new()
+        sign.text = "CHECKPOINT %02d" % [index + 1]
+        sign.font_size = 34
+        sign.position = Vector3(0, 4.45, 0)
+        sign.pixel_size = 0.012
+        sign.modulate = Color("#ffe2a0")
+        gate.add_child(sign)
+        add_child(gate)
+        checkpoint_gates.append(gate)
 
 func _make_tree(at: Vector3, size: float) -> void:
     var tree := Node3D.new()
@@ -418,6 +465,8 @@ func _physics_process(delta: float) -> void:
     var road_offset := absf(car.global_position.x - _road_x(car.global_position.z))
     var on_road := road_offset <= ROAD_WIDTH * 0.58
     var target_speed := MAX_SPEED if on_road else MAX_SPEED * 0.42
+    if fuel <= 0.0:
+        target_speed = 0.0
 
     if accelerating:
         if speed < 0.0:
@@ -453,10 +502,19 @@ func _physics_process(delta: float) -> void:
         car.velocity.y = -0.5
 
     distance += absf(speed) * delta
+    fuel = maxf(fuel - absf(speed) * delta * 0.0008, 0.0)
+    if not mission_complete and car.global_position.z <= checkpoint_z:
+        checkpoint_index += 1
+        checkpoint_z -= 160.0
+        if checkpoint_index >= checkpoint_gates.size():
+            mission_complete = true
     for wheel in wheel_nodes:
         wheel.rotate_x(speed * delta * 0.75)
     for lamp in brake_lights:
-        lamp.visible = braking
+        lamp.visible = true
+        var lamp_material := lamp.material_override as StandardMaterial3D
+        if lamp_material != null:
+            lamp_material.emission_energy_multiplier = 2.2 if braking else 0.45
 
     var target: Vector3
     if camera_mode == 0:
