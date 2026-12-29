@@ -2,8 +2,11 @@
 .env.*
 *.pem
 *.key
+*.keystore
+*.jks
+*.p12
 *.sqlite
 *.db
-.DS_Store
 node_modules/
-__pycache__/
+.cache/
+.DS_Store

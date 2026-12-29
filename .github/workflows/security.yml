@@ -1,14 +1,19 @@
-name: Security scan
+name: Security Audit
+
 on:
   push:
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: '0 3 * * 1'
+
 permissions:
   contents: read
   security-events: write
+
 jobs:
   codeql:
+    name: JavaScript CodeQL
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +21,9 @@ jobs:
         with:
           languages: javascript-typescript
       - uses: github/codeql-action/analyze@v3
+
   secrets:
+    name: Secret Detection
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
