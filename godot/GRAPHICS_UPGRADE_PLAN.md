@@ -58,3 +58,8 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Added a river crossing at the mountain route midpoint, with a drivable concrete bridge deck, collision, guard rails, support piers and a water surface. It is procedural placeholder art; production water shaders, riverbank terrain and high-resolution material textures are still needed.
 
 - Added procedural 3D engine-loop and horn sound generation using AudioStreamGenerator, plus a press-and-hold horn control. These are synthesized placeholder tones, not recorded vehicle audio; authentic engine, gear, tyre, wind, water and forest sound libraries remain a production asset task.
+
+
+## Procedural Himalayan terrain pass
+- Replaced smooth sphere mountain placeholders with layered FastNoiseLite height meshes using elliptical mountain profiles, ridge variation, generated smooth normals and elevation-based forest/rock/snow vertex colours.
+- The terrain is still procedural art rather than scanned Nepal landscape data or production sculpted assets. It has no walkable/driveable collision yet; terrain collision, real satellite/heightmap reference, material layers, cliffs and vegetation scattering need additional passes.

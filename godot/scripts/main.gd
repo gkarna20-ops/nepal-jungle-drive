@@ -130,19 +130,62 @@ func _make_terrain() -> void:
 
     for i in range(22):
         for side in [-1.0, 1.0]:
-            var mountain := MeshInstance3D.new()
-            var peak := SphereMesh.new()
-            peak.radius = randf_range(18.0, 34.0)
-            peak.height = peak.radius * 2.1
-            mountain.mesh = peak
             var z := -float(i) * 42.0 - 35.0
-            mountain.position = Vector3(_road_x(z) + side * randf_range(75.0, 125.0), peak.radius * 0.52 - 3.0, z)
-            mountain.scale = Vector3(randf_range(1.0, 1.8), randf_range(1.1, 2.0), randf_range(0.8, 1.4))
-            var rock := StandardMaterial3D.new()
-            rock.albedo_color = [Color("#53645b"), Color("#657267"), Color("#786e60")].pick_random()
-            rock.roughness = 1.0
-            mountain.material_override = rock
-            add_child(mountain)
+            var center := Vector3(_road_x(z) + side * randf_range(76.0, 118.0), -0.58, z)
+            _make_hill_terrain(center, randf_range(48.0, 64.0), randf_range(34.0, 49.0), randf_range(28.0, 46.0), i * 17 + int(side * 5.0))
+
+func _make_hill_terrain(center: Vector3, radius_x: float, radius_z: float, peak_height: float, seed_value: int) -> void:
+    # Layered noise over an elliptical mountain profile creates irregular ridges
+    # instead of the smooth primitive spheres used in the first prototype.
+    var noise := FastNoiseLite.new()
+    noise.seed = seed_value
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    noise.frequency = 0.035
+    noise.fractal_octaves = 4
+    noise.fractal_lacunarity = 2.1
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var resolution := 18
+    for ix in range(resolution):
+        for iz in range(resolution):
+            var x0 := -1.0 + 2.0 * float(ix) / float(resolution)
+            var x1 := -1.0 + 2.0 * float(ix + 1) / float(resolution)
+            var z0 := -1.0 + 2.0 * float(iz) / float(resolution)
+            var z1 := -1.0 + 2.0 * float(iz + 1) / float(resolution)
+            var p00 := _hill_vertex(x0, z0, radius_x, radius_z, peak_height, noise)
+            var p10 := _hill_vertex(x1, z0, radius_x, radius_z, peak_height, noise)
+            var p01 := _hill_vertex(x0, z1, radius_x, radius_z, peak_height, noise)
+            var p11 := _hill_vertex(x1, z1, radius_x, radius_z, peak_height, noise)
+            _push_hill_triangle(surface, p00, p01, p10, peak_height)
+            _push_hill_triangle(surface, p10, p01, p11, peak_height)
+    surface.generate_normals()
+    var hill := MeshInstance3D.new()
+    hill.mesh = surface.commit()
+    hill.position = center
+    var material := StandardMaterial3D.new()
+    material.vertex_color_use_as_albedo = true
+    material.roughness = 0.96
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    hill.material_override = material
+    add_child(hill)
+
+func _hill_vertex(nx: float, nz: float, radius_x: float, radius_z: float, peak_height: float, noise: FastNoiseLite) -> Vector3:
+    var radial := sqrt(nx * nx + nz * nz)
+    var falloff := maxf(0.0, 1.0 - radial)
+    var profile := pow(falloff, 1.28)
+    var ridge_noise := noise.get_noise_2d(nx * radius_x, nz * radius_z)
+    var detail_noise := noise.get_noise_2d(nx * radius_x * 2.8 + 91.0, nz * radius_z * 2.8 - 37.0)
+    var y := peak_height * profile + (ridge_noise * 3.2 + detail_noise * 1.1) * falloff
+    return Vector3(nx * radius_x, maxf(0.0, y), nz * radius_z)
+
+func _push_hill_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, peak_height: float) -> void:
+    for vertex in [a, b, c]:
+        var elevation := clampf(vertex.y / peak_height, 0.0, 1.0)
+        var color := Color("#354d3b").lerp(Color("#73796f"), clampf(elevation * 1.15, 0.0, 1.0))
+        if elevation > 0.86:
+            color = color.lerp(Color("#d4d7d0"), clampf((elevation - 0.86) * 6.0, 0.0, 0.72))
+        surface.set_color(color)
+        surface.add_vertex(vertex)
 
 func _make_road() -> void:
     var asphalt := StandardMaterial3D.new()

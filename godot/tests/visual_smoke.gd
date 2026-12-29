@@ -75,6 +75,10 @@ func _run_checks() -> void:
         _fail("Horn control is missing.")
         return
 
+    if scene.get_child_count() < 10:
+        _fail("Procedural mountain environment did not initialize.")
+        return
+
     var mesh_count := _count_meshes(scene)
     if mesh_count < 200:
         _fail("Expected environment geometry was not created; mesh count: %d" % mesh_count)
