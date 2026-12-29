@@ -1,0 +1,48 @@
+extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("_run_checks")
+
+func _run_checks() -> void:
+    var packed := load("res://scenes/main.tscn") as PackedScene
+    if packed == null:
+        _fail("Main scene could not be loaded.")
+        return
+
+    var scene := packed.instantiate()
+    root.add_child(scene)
+    await process_frame
+    await process_frame
+
+    if scene.get("car") == null or not (scene.get("car") is CharacterBody3D):
+        _fail("Vehicle node is missing or has the wrong type.")
+        return
+    if scene.get("camera") == null or not (scene.get("camera") is Camera3D):
+        _fail("Follow camera is missing.")
+        return
+    if scene.get("hud") == null or not (scene.get("hud") is Label):
+        _fail("Gameplay HUD is missing.")
+        return
+
+    var mesh_count := _count_meshes(scene)
+    if mesh_count < 200:
+        _fail("Expected environment geometry was not created; mesh count: %d" % mesh_count)
+        return
+
+    var viewport_size := root.get_visible_rect().size
+    if viewport_size.x < 640 or viewport_size.y < 360:
+        _fail("Viewport size is unexpectedly small: %s" % viewport_size)
+        return
+
+    print("VISUAL STRUCTURE CHECK PASSED: %d meshes, vehicle, follow camera, HUD, viewport %s" % [mesh_count, viewport_size])
+    quit(0)
+
+func _count_meshes(node: Node) -> int:
+    var total := 1 if node is MeshInstance3D else 0
+    for child in node.get_children():
+        total += _count_meshes(child)
+    return total
+
+func _fail(message: String) -> void:
+    push_error("VISUAL CHECK FAILED: " + message)
+    quit(1)
