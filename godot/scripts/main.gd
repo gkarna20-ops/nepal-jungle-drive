@@ -32,6 +32,7 @@ var checkpoint_index := 0
 var checkpoint_z := -160.0
 var mission_complete := false
 var checkpoint_gates: Array[Node3D] = []
+var roadside_barriers: Array[StaticBody3D] = []
 var lateral_speed := 0.0
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
@@ -253,6 +254,7 @@ func _make_roadside_barrier(z: float, side: float) -> void:
     shape.shape = box
     barrier.add_child(shape)
     add_child(barrier)
+    roadside_barriers.append(barrier)
 
 func _make_forest() -> void:
     for i in range(180):

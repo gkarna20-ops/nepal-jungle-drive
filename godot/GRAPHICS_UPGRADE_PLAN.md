@@ -44,3 +44,6 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Keep all work on `godot-development`; do not merge to `main` or call a build final until the full game and device tests pass.
 - Android quality is selected according to device capability, thermals and memory; no promise of native 4K rendering on every phone.
 - Existing Made in Nepal and Developer: Ganesh Karna branding and boot screen remain.
+
+- Curved road segments and checkpoint gates now rotate to follow the local mountain-road tangent; edge markings inherit road alignment.
+- Added 24 collision-enabled roadside guardrail sections on selected exposed bends. They are a first safety-detail pass and still need terrain-aware placement and continuous rail geometry.
