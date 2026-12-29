@@ -5,6 +5,8 @@ Target: Godot 4, Windows x64 and Android ARM64.
 ## Driving controls
 - Large hold-to-accelerate and hold-to-brake/reverse touch buttons.
 - Separate left/right steering buttons.
+- Switchable third-person chase and cockpit camera views.
+- Animated wheels, front lamps, rear brake lights and bumper details.
 - Optional Android tilt steering using the gravity sensor, with a center calibration when enabled and button override retained.
 - Landscape mobile layout; keyboard controls remain available on Windows.
 
@@ -18,6 +20,10 @@ Target: Godot 4, Windows x64 and Android ARM64.
 3. Vehicle art: detailed vehicle model, glass/paint materials, wheels, headlights, brake lights and improved camera.
 4. Graphics settings: Low / Medium / High / Ultra presets, desktop 4K output option, Android adaptive resolution and performance safeguards.
 5. Validation: Godot import/parse, scene smoke tests, Android APK and Windows EXE builds, then real-device visual and performance testing.
+
+## Current implementation scope
+- The current branch contains a procedural prototype. Procedural scenery and simple meshes are not equivalent to professionally authored photorealistic 3D assets.
+- This batch improves the playable foundation and mobile controls; full photorealism still requires production vehicle/environment models, PBR texture sets, authored audio, route content and device-side visual profiling.
 
 ## Size and asset budget
 - Aim for an installed/download package in the approximate 500 MB class only when genuine high-quality environment, vehicle, audio and mission assets justify it.

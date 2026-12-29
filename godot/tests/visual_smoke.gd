@@ -26,6 +26,12 @@ func _run_checks() -> void:
     if scene.get("gyro_button") == null or not (scene.get("gyro_button") is Button):
         _fail("Gyroscope steering toggle is missing.")
         return
+    if scene.get("camera_button") == null or not (scene.get("camera_button") is Button):
+        _fail("Camera view toggle is missing.")
+        return
+    if scene.get("wheel_nodes") == null or scene.get("wheel_nodes").size() != 4:
+        _fail("Vehicle wheel visuals are incomplete.")
+        return
     if scene.get("touch_accel") == null or scene.get("touch_brake") == null:
         _fail("Touch accelerator or brake state is missing.")
         return

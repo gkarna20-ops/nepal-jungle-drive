@@ -21,6 +21,10 @@ var touch_brake := false
 var gyro_enabled := false
 var gyro_center := 0.0
 var gyro_button: Button
+var camera_button: Button
+var camera_mode := 0
+var wheel_nodes: Array[MeshInstance3D] = []
+var brake_lights: Array[MeshInstance3D] = []
 var distance := 0.0
 
 func _ready() -> void:
@@ -218,8 +222,60 @@ func _make_vehicle() -> void:
             wheel.position = Vector3(side * 0.96, -0.2, z)
             var rubber := StandardMaterial3D.new()
             rubber.albedo_color = Color("#151719")
+            rubber.roughness = 0.92
             wheel.material_override = rubber
             car.add_child(wheel)
+            wheel_nodes.append(wheel)
+
+    # Front bumper, grille, headlamps and rear brake lamps add vehicle definition.
+    var bumper_mat := StandardMaterial3D.new()
+    bumper_mat.albedo_color = Color("#252a2b")
+    bumper_mat.metallic = 0.55
+    bumper_mat.roughness = 0.42
+    for z_pos in [-1.94, 1.94]:
+        var bumper := MeshInstance3D.new()
+        var bumper_mesh := BoxMesh.new()
+        bumper_mesh.size = Vector3(1.98, 0.18, 0.16)
+        bumper.mesh = bumper_mesh
+        bumper.position = Vector3(0, -0.12, z_pos)
+        bumper.material_override = bumper_mat
+        car.add_child(bumper)
+
+    for side in [-1.0, 1.0]:
+        var headlamp := MeshInstance3D.new()
+        var lamp_mesh := BoxMesh.new()
+        lamp_mesh.size = Vector3(0.38, 0.2, 0.08)
+        headlamp.mesh = lamp_mesh
+        headlamp.position = Vector3(side * 0.62, 0.22, -1.94)
+        var lamp_mat := StandardMaterial3D.new()
+        lamp_mat.albedo_color = Color("#fff1c2")
+        lamp_mat.emission_enabled = true
+        lamp_mat.emission = Color("#fff0bf")
+        lamp_mat.emission_energy_multiplier = 1.4
+        headlamp.material_override = lamp_mat
+        car.add_child(headlamp)
+
+        var headlight := OmniLight3D.new()
+        headlight.position = Vector3(side * 0.62, 0.18, -1.95)
+        headlight.light_color = Color("#ffe7b3")
+        headlight.light_energy = 0.75
+        headlight.omni_range = 22.0
+        headlight.shadow_enabled = false
+        car.add_child(headlight)
+
+        var tail := MeshInstance3D.new()
+        var tail_mesh := BoxMesh.new()
+        tail_mesh.size = Vector3(0.34, 0.22, 0.08)
+        tail.mesh = tail_mesh
+        tail.position = Vector3(side * 0.66, 0.2, 1.94)
+        var tail_mat := StandardMaterial3D.new()
+        tail_mat.albedo_color = Color("#8d1717")
+        tail_mat.emission_enabled = true
+        tail_mat.emission = Color("#9e0909")
+        tail_mat.emission_energy_multiplier = 0.7
+        tail.material_override = tail_mat
+        car.add_child(tail)
+        brake_lights.append(tail)
 
 func _make_camera() -> void:
     camera = Camera3D.new()
@@ -262,6 +318,22 @@ func _make_hud() -> void:
     gyro_button.toggled.connect(_set_gyro_enabled)
     layer.add_child(gyro_button)
     gyro_button.visible = OS.has_feature("mobile")
+
+    camera_button = Button.new()
+    camera_button.text = "CAMERA"
+    camera_button.custom_minimum_size = Vector2(116, 48)
+    camera_button.anchor_left = 1.0
+    camera_button.anchor_right = 1.0
+    camera_button.position = Vector2(-136, 84)
+    camera_button.focus_mode = Control.FOCUS_NONE
+    camera_button.pressed.connect(_toggle_camera)
+    layer.add_child(camera_button)
+    camera_button.visible = OS.has_feature("mobile")
+
+func _toggle_camera() -> void:
+    camera_mode = 1 - camera_mode
+    if camera_button != null:
+        camera_button.text = "CHASE VIEW" if camera_mode == 1 else "COCKPIT VIEW"
 
 func _touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String, right_side: bool) -> void:
     var button := Button.new()
@@ -332,8 +404,21 @@ func _physics_process(delta: float) -> void:
         car.velocity.y = -0.5
 
     distance += absf(speed) * delta
-    var target := car.global_position + car.global_transform.basis * Vector3(0, 6.2, 10.5)
-    camera.global_position = camera.global_position.lerp(target, minf(5.0 * delta, 1.0))
-    camera.look_at(car.global_position + Vector3(0, 0.7, -5.0), Vector3.UP)
+    for wheel in wheel_nodes:
+        wheel.rotate_x(speed * delta * 0.75)
+    for lamp in brake_lights:
+        lamp.visible = braking
+
+    var target: Vector3
+    if camera_mode == 0:
+        target = car.global_position + car.global_transform.basis * Vector3(0, 6.2, 10.5)
+        camera.fov = lerpf(camera.fov, 72.0, minf(delta * 3.0, 1.0))
+        camera.global_position = camera.global_position.lerp(target, minf(5.0 * delta, 1.0))
+        camera.look_at(car.global_position + Vector3(0, 0.7, -5.0), Vector3.UP)
+    else:
+        target = car.global_position + car.global_transform.basis * Vector3(0, 1.42, -0.18)
+        camera.fov = lerpf(camera.fov, 82.0, minf(delta * 3.0, 1.0))
+        camera.global_position = camera.global_position.lerp(target, minf(8.0 * delta, 1.0))
+        camera.look_at(car.global_position + car.global_transform.basis * Vector3(0, 1.35, -12.0), Vector3.UP)
     var surface := "PAVED ROAD" if on_road else "SLOW DOWN • OFF ROAD"
     hud.text = "NEPAL JUNGLE DRIVE  |  MADE IN NEPAL 🇳🇵\nSPEED  %03d km/h     DISTANCE  %.2f km     %s" % [int(absf(speed) * 3.6), distance / 1000.0, surface]
