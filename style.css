@@ -6,3 +6,5 @@ label{display:block;margin:12px 0}select,input{width:100%;box-sizing:border-box;
 button{font:inherit;font-weight:700;padding:14px 18px;border:0;background:#e8772e;color:#111}
 #pad{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:8px;right:8px;display:flex;gap:8px}
 #pad button{flex:1;opacity:.75}#back{position:fixed;right:8px;top:8px}
+#back{background:#e8772e;color:#111;padding:10px;text-decoration:none}#osm{position:fixed;right:4px;bottom:76px;color:#fff;font-size:12px}
+#msg{position:fixed;top:40%;width:100%;text-align:center;text-shadow:0 1px 4px #000}

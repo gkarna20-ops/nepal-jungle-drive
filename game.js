@@ -21,11 +21,12 @@ function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 addEventListener('resize',size);size();
 S.add(new THREE.HemisphereLight(0xdfeee0,0x2a1d10,.9));
 const sun=new THREE.DirectionalLight(0xffdfa0,.8);sun.position.set(2,6,-8);S.add(sun);
+const FX=makeFX(R,S);
 const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8,flatShading:true});
 const ground=mat(0x35552b),leaf=mat(0x2f6b2f);
 function mesh(geo,m,x,y,z,parent=S){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o;}
-mesh(new THREE.PlaneGeometry(200,400),ground,0,0,-150).rotation.x=-Math.PI/2;
-mesh(new THREE.PlaneGeometry(8,400),new THREE.MeshStandardMaterial({color:0x5a3b25,roughness:.35,metalness:.3}),0,.02,-150).rotation.x=-Math.PI/2;
+const g1=mesh(new THREE.PlaneGeometry(200,400),ground,0,0,-150);g1.rotation.x=-Math.PI/2;ground.map=ground.bumpMap=FX.tex('#ccc',1500,60);
+const g2=mesh(new THREE.PlaneGeometry(8,400),FX.pbr(0x6a452b,30),0,.02,-150),g3=mesh(g2.geometry,FX.wet,0,.04,-150);g2.rotation.x=g3.rotation.x=-Math.PI/2;
 const trunk=new THREE.CylinderGeometry(.2,.3,3,6),crown=new THREE.IcosahedronGeometry(1.5),rock=new THREE.DodecahedronGeometry(.5);
 const scenery=[];
 for(let i=0;i<160;i++){
@@ -73,6 +74,7 @@ function theme(){
 }
 $('district').onchange=theme;theme();
 $('go').onclick=()=>{theme();on=true;dist=0;$('menu').hidden=true;$('place').blur();};
+$('real').onclick=()=>{theme();location.href='city.html?q='+encodeURIComponent(($('place').value.trim()?$('place').value.trim()+', ':'')+$('district').selectedOptions[0].text+', Nepal');};
 $('back').onclick=()=>{on=false;speed=0;$('menu').hidden=false;};
 function loop(t){
   const dt=Math.min((t-last)/1000,.05);last=t;
@@ -91,7 +93,7 @@ function loop(t){
   car.position.y=Math.sin(t/60)*speed*.001;
   C.position.set(car.position.x*.6,4,8);C.lookAt(car.position.x*.6,1.2,-4);
   $('hud').textContent=`${name} | ${Math.round(speed*3.6)} km/h | ${Math.round(dist)}/1000 m | Trip: ${trips}`;
-  R.render(S,C);requestAnimationFrame(loop);
+  FX.render(C,[g1,g2,g3],car.position,t);requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
