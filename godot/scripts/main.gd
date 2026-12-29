@@ -396,6 +396,65 @@ func _make_forest() -> void:
         var exposed_side := -1.0 if i % 2 == 0 else 1.0
         _make_roadside_barrier(z_barrier, exposed_side)
 
+    _make_rock_and_understory_scatter()
+
+func _make_rock_and_understory_scatter() -> void:
+    # Batched low-poly rock and shrub instances add visual density without
+    # creating hundreds of independent scene nodes on mobile hardware.
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radius = 1.0
+    rock_mesh.height = 2.0
+    rock_mesh.radial_segments = 9
+    rock_mesh.rings = 5
+    var rock_material := StandardMaterial3D.new()
+    rock_material.vertex_color_use_as_albedo = true
+    rock_material.roughness = 1.0
+    var rocks := MultiMesh.new()
+    rocks.transform_format = MultiMesh.TRANSFORM_3D
+    rocks.use_colors = true
+    rocks.mesh = rock_mesh
+    rocks.instance_count = 150
+    var rock_colors := [Color("#555b55"), Color("#686c65"), Color("#77766d"), Color("#484f4d")]
+    for i in range(rocks.instance_count):
+        var z := -randf_range(12.0, ROAD_LENGTH - 8.0)
+        var side := -1.0 if i % 2 == 0 else 1.0
+        var x := _road_x(z) + side * randf_range(13.0, 49.0)
+        var scale := Vector3(randf_range(0.45, 1.8), randf_range(0.28, 1.0), randf_range(0.5, 1.6))
+        var rotation := Basis(Vector3.UP, randf_range(-PI, PI)).scaled(scale)
+        rocks.set_instance_transform(i, Transform3D(rotation, Vector3(x, -0.35 + scale.y * 0.35, z)))
+        rocks.set_instance_color(i, rock_colors[randi() % rock_colors.size()])
+    var rock_batch := MultiMeshInstance3D.new()
+    rock_batch.multimesh = rocks
+    rock_batch.material_override = rock_material
+    add_child(rock_batch)
+
+    var shrub_mesh := SphereMesh.new()
+    shrub_mesh.radius = 1.0
+    shrub_mesh.height = 1.25
+    shrub_mesh.radial_segments = 7
+    shrub_mesh.rings = 4
+    var shrub_material := StandardMaterial3D.new()
+    shrub_material.vertex_color_use_as_albedo = true
+    shrub_material.roughness = 1.0
+    var shrubs := MultiMesh.new()
+    shrubs.transform_format = MultiMesh.TRANSFORM_3D
+    shrubs.use_colors = true
+    shrubs.mesh = shrub_mesh
+    shrubs.instance_count = 260
+    var foliage_colors := [Color("#183d2a"), Color("#245337"), Color("#32633b"), Color("#3e7043")]
+    for i in range(shrubs.instance_count):
+        var z := -randf_range(8.0, ROAD_LENGTH - 4.0)
+        var side := -1.0 if i % 2 == 0 else 1.0
+        var x := _road_x(z) + side * randf_range(9.0, 31.0)
+        var scale := Vector3(randf_range(0.45, 1.3), randf_range(0.35, 0.9), randf_range(0.45, 1.25))
+        var rotation := Basis(Vector3.UP, randf_range(-PI, PI)).scaled(scale)
+        shrubs.set_instance_transform(i, Transform3D(rotation, Vector3(x, -0.38 + scale.y * 0.35, z)))
+        shrubs.set_instance_color(i, foliage_colors[randi() % foliage_colors.size()])
+    var shrub_batch := MultiMeshInstance3D.new()
+    shrub_batch.multimesh = shrubs
+    shrub_batch.material_override = shrub_material
+    add_child(shrub_batch)
+
 func _make_traffic() -> void:
     # Lightweight AI traffic follows the curved road in the same direction.
     # It is intentionally kept simple until full traffic behaviour is profiled.
