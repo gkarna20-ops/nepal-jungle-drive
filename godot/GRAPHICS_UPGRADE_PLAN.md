@@ -2,6 +2,12 @@
 
 Target: Godot 4, Windows x64 and Android ARM64.
 
+## Driving controls
+- Large hold-to-accelerate and hold-to-brake/reverse touch buttons.
+- Separate left/right steering buttons.
+- Optional Android tilt steering using the gravity sensor, with a center calibration when enabled and button override retained.
+- Landscape mobile layout; keyboard controls remain available on Windows.
+
 ## Visual target
 - Windows: high-end Forward+ rendering, configurable native 4K output, cinematic lighting, ambient occlusion, glow, detailed materials and shadows.
 - Android: device-native resolution with adaptive quality, reduced post-processing, optimized geometry and texture memory. "4K quality" means a high-detail visual target; it does not force a 4K render resolution on phones that cannot sustain it.
@@ -12,6 +18,11 @@ Target: Godot 4, Windows x64 and Android ARM64.
 3. Vehicle art: detailed vehicle model, glass/paint materials, wheels, headlights, brake lights and improved camera.
 4. Graphics settings: Low / Medium / High / Ultra presets, desktop 4K output option, Android adaptive resolution and performance safeguards.
 5. Validation: Godot import/parse, scene smoke tests, Android APK and Windows EXE builds, then real-device visual and performance testing.
+
+## Size and asset budget
+- Aim for an installed/download package in the approximate 500 MB class only when genuine high-quality environment, vehicle, audio and mission assets justify it.
+- Do not add dummy files or duplicate data just to inflate package size. Use compressed textures, audio, mesh LODs and platform-specific asset variants to balance quality and performance.
+- Final APK size depends on selected assets, texture formats and Android packaging; 500 MB is a target budget, not a guaranteed exact size.
 
 ## Constraints
 - Keep all work on `godot-development`; do not merge to `main` or call a build final until the full game and device tests pass.
