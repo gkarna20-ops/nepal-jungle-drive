@@ -6,6 +6,8 @@ const MAX_SPEED := 32.0
 const ACCELERATION := 17.0
 const BRAKING := 30.0
 const TURN_RATE := 1.55
+const GRAVITY := 24.0
+const REVERSE_SPEED := 9.0
 
 var car: CharacterBody3D
 var camera: Camera3D
@@ -47,6 +49,9 @@ func _make_world() -> void:
     env.ambient_light_color = Color(0.62, 0.69, 0.72)
     env.ambient_light_energy = 0.9
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.fog_enabled = true
+    env.fog_light_color = Color("#aab8ad")
+    env.fog_density = 0.0018
     world.environment = env
     add_child(world)
     var sun := DirectionalLight3D.new()
@@ -256,18 +261,36 @@ func _physics_process(delta: float) -> void:
     var braking := Input.is_action_pressed("brake") or touch_brake
     var left := Input.is_action_pressed("steer_left") or touch_left
     var right := Input.is_action_pressed("steer_right") or touch_right
+    var road_offset := absf(car.global_position.x - _road_x(car.global_position.z))
+    var on_road := road_offset <= ROAD_WIDTH * 0.58
+    var target_speed := MAX_SPEED if on_road else MAX_SPEED * 0.42
+
     if accelerating:
-        speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
+        if speed < 0.0:
+            speed = move_toward(speed, 0.0, BRAKING * delta)
+        else:
+            speed = move_toward(speed, target_speed, ACCELERATION * (1.0 if on_road else 0.55) * delta)
     elif braking:
-        speed = move_toward(speed, 0.0, BRAKING * delta)
+        if speed > 0.0:
+            speed = move_toward(speed, 0.0, BRAKING * delta)
+        else:
+            speed = move_toward(speed, -REVERSE_SPEED, ACCELERATION * 0.45 * delta)
     else:
-        speed = move_toward(speed, 0.0, 4.5 * delta)
+        speed = move_toward(speed, 0.0, (4.5 if on_road else 9.0) * delta)
+
     steering = move_toward(steering, float(right) - float(left), 3.4 * delta)
-    car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0)
-    car.velocity = -car.global_transform.basis.z * speed
+    var direction_sign := -1.0 if speed < 0.0 else 1.0
+    car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0) * direction_sign
+    car.velocity.x = -car.global_transform.basis.z.x * speed
+    car.velocity.z = -car.global_transform.basis.z.z * speed
+    car.velocity.y -= GRAVITY * delta
     car.move_and_slide()
+    if car.is_on_floor() and car.velocity.y < 0.0:
+        car.velocity.y = -0.5
+
     distance += absf(speed) * delta
     var target := car.global_position + car.global_transform.basis * Vector3(0, 6.2, 10.5)
     camera.global_position = camera.global_position.lerp(target, minf(5.0 * delta, 1.0))
     camera.look_at(car.global_position + Vector3(0, 0.7, -5.0), Vector3.UP)
-    hud.text = "NEPAL JUNGLE DRIVE  |  MADE IN NEPAL 🇳🇵\nSPEED  %03d km/h     DISTANCE  %.2f km" % [int(absf(speed) * 3.6), distance / 1000.0]
+    var surface := "ROAD" if on_road else "OFF ROAD"
+    hud.text = "NEPAL JUNGLE DRIVE  |  MADE IN NEPAL 🇳🇵\nSPEED  %03d km/h     DISTANCE  %.2f km     %s" % [int(absf(speed) * 3.6), distance / 1000.0, surface]
