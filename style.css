@@ -8,3 +8,4 @@ button{font:inherit;font-weight:700;padding:14px 18px;border:0;background:#e8772
 #pad button{flex:1;opacity:.75}#back{position:fixed;right:8px;top:8px}
 #back{background:#e8772e;color:#111;padding:10px;text-decoration:none}#osm{position:fixed;right:4px;bottom:76px;color:#fff;font-size:12px}
 #msg{position:fixed;top:40%;width:100%;text-align:center;text-shadow:0 1px 4px #000}
+.pk{color:#ffb066}#time{position:fixed;right:8px;top:56px;padding:8px}#hud{right:150px}
