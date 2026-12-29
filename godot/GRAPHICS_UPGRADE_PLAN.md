@@ -44,3 +44,5 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Keep all work on `godot-development`; do not merge to `main` or call a build final until the full game and device tests pass.
 - Android quality is selected according to device capability, thermals and memory; no promise of native 4K rendering on every phone.
 - Existing Made in Nepal and Developer: Ganesh Karna branding and boot screen remain.
+
+- Added four lightweight AI traffic vehicles with lane offsets, curved-road following, collision bodies and route recycling. Traffic is an initial prototype; overtaking rules, opposing lanes, traffic signals, pedestrians and richer vehicle models are still pending.

@@ -48,6 +48,10 @@ func _run_checks() -> void:
         _fail("Fuel and mission progression systems are missing.")
         return
 
+    if scene.get("traffic_vehicles") == null or scene.get("traffic_vehicles").size() != 4:
+        _fail("AI traffic vehicles are missing.")
+        return
+
     var mesh_count := _count_meshes(scene)
     if mesh_count < 200:
         _fail("Expected environment geometry was not created; mesh count: %d" % mesh_count)
