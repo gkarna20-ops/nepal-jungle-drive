@@ -61,6 +61,7 @@ jobs:
         run: |
           godot --headless --editor --path godot --import --quit
           python3 godot/tools/security_check.py
+          python3 godot/tools/check_export_presets.py
           godot --headless --path godot --script res://tests/visual_smoke.gd
 
       - name: Prepare output folders
