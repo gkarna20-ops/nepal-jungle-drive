@@ -93,12 +93,12 @@ jobs:
       - name: Export Android debug APK (ARM64)
         run: |
           godot --headless --path godot --export-debug "Android" build/android/Nepal-Jungle-Drive-Android.apk
-          test -s build/android/Nepal-Jungle-Drive-Android.apk
+          test -s godot/build/android/Nepal-Jungle-Drive-Android.apk
 
       - name: Export Windows 64-bit EXE
         run: |
           godot --headless --path godot --export-release "Windows Desktop" build/windows/Nepal-Jungle-Drive-Windows.exe
-          test -s build/windows/Nepal-Jungle-Drive-Windows.exe
+          test -s godot/build/windows/Nepal-Jungle-Drive-Windows.exe
 
       - name: Generate SHA256 checksums
         run: |
