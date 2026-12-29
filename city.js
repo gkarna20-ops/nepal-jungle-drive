@@ -1,6 +1,6 @@
 'use strict';
 const T=THREE,$=id=>document.getElementById(id),rnd=a=>a[Math.random()*a.length|0];
-const Q=new URLSearchParams(location.search),LAKE=Q.has('pokhara'),POK=LAKE||Q.has('bike');
+const POK=new URLSearchParams(location.search).has('pokhara');
 const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.25));document.body.prepend(R.domElement);
 const S=new T.Scene(),C=new T.PerspectiveCamera(65,1,.5,900),FX=makeFX(R,S);
 function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();}
@@ -27,7 +27,7 @@ function cow(){const g=new T.Group(),m=std(rnd([0x8a5a35,0xe8e0d0,0x222222]));ad
 const car=POK?bike():vehicle(0xd9601f,2,1.6,3.4);
 if(POK){add(box(.5,.4,.5),std(0xd9601f),0,1.2,.55,car);add(box(.2,.2,.05),red,0,.8,.85,car);add(box(.25,.25,.05),lamp,0,1,-.7,car);}else add(box(1.7,.3,1.6),dark,0,2.2,.1,car);
 // Machhapuchhre (uttar tira)
-const himal=new T.Group();if(LAKE){S.add(himal);for(const[x,h,r]of[[-30,190,90],[0,170,70],[-190,110,120],[170,130,140],[330,90,120]]){
+const himal=new T.Group();if(POK){S.add(himal);for(const[x,h,r]of[[-30,190,90],[0,170,70],[-190,110,120],[170,130,140],[330,90,120]]){
 const m=new T.MeshBasicMaterial({color:0x7890a8,fog:false}),w=new T.MeshBasicMaterial({color:0xf4f6ff,fog:false});
 add(new T.ConeGeometry(r,h,5),m,x,h/2,-600,himal);add(new T.ConeGeometry(r*.5,h*.5,5),w,x,h*.755,-598,himal);}}
 const goal=add(new T.CylinderGeometry(2,2,14,16,1,true),new T.MeshBasicMaterial({color:0xffaa22,transparent:true,opacity:.5,side:T.DoubleSide}),0,7,0);goal.visible=false;let done=0;
@@ -39,12 +39,12 @@ const rain=new T.LineSegments(rg,new T.LineBasicMaterial({color:0xc8d8e8,transpa
 
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json();}
 async function load(){
-  const q=LAKE?'Pokhara Lakeside':new URLSearchParams(location.search).get('q')||'Bhadrapur, Nepal';
+  const q=POK?'Pokhara Lakeside':new URLSearchParams(location.search).get('q')||'Bhadrapur, Nepal';
   $('msg').textContent=q+' ko naksa aaudai chha…';
   const key='map:'+q;let d;
   try{d=JSON.parse(localStorage.getItem(key));}catch(e){}
   if(!d){
-    const f=LAKE?[{lat:28.209,lon:83.958}]:await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=np&q='+encodeURIComponent(q));
+    const f=POK?[{lat:28.209,lon:83.958}]:await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=np&q='+encodeURIComponent(q));
     if(!f.length)throw Error('thau bhetiena');
     const at=`(around:400,${f[0].lat},${f[0].lon})`;
     const o=await getJSON('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(`[out:json][timeout:25];(way[highway]${at};way[building]${at};way[natural=water]${at};relation[natural=water]${at};);out geom;`));

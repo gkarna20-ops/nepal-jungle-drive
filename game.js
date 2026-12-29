@@ -75,8 +75,6 @@ function theme(){
 $('district').onchange=theme;theme();
 $('go').onclick=()=>{theme();on=true;dist=0;$('menu').hidden=true;$('place').blur();};
 $('real').onclick=()=>{theme();location.href='city.html?q='+encodeURIComponent(($('place').value.trim()?$('place').value.trim()+', ':'')+$('district').selectedOptions[0].text+', Nepal');};
-for(const c of 'Pokhara,Biratnagar,Dharan,Itahari,Birgunj,Janakpur,Bharatpur,Hetauda,Butwal,Bhairahawa,Nepalgunj,Birendranagar,Dhangadhi,Bhadrapur,Lalitpur,Bhaktapur,Kathmandu'.split(','))$('major').append(new Option(c));
-$('ride').onclick=()=>{const c=$('major').value;location.href=c==='Pokhara'?'city.html?pokhara':'city.html?bike&q='+encodeURIComponent(c+', Nepal');};
 $('back').onclick=()=>{on=false;speed=0;$('menu').hidden=false;};
 function loop(t){
   const dt=Math.min((t-last)/1000,.05);last=t;

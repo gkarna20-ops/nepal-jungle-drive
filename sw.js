@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'njd-static-v3';
+const CACHE = 'njd-static-v4';
 
 const FILES = [
  './',
@@ -40,7 +40,7 @@ self.addEventListener('fetch', event => {
  const url = new URL(req.url);
 
  if (req.method !== 'GET' ||
-     url.origin !== self.location.origin) return;
+     url.origin !== location.origin) return;
 
  if (req.mode === 'navigate') {
   event.respondWith(
