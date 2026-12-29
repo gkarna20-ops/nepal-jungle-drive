@@ -46,3 +46,11 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Existing Made in Nepal and Developer: Ganesh Karna branding and boot screen remain.
 
 - Added four lightweight AI traffic vehicles with lane offsets, curved-road following, collision bodies and route recycling. Traffic is an initial prototype; overtaking rules, opposing lanes, traffic signals, pedestrians and richer vehicle models are still pending.
+
+
+## Current physics and traffic implementation
+- The player car now uses VehicleBody3D with four VehicleWheel3D suspension nodes, a lowered centre of mass, front steering and four-wheel traction.
+- Godot vehicle-body engine/brake forces drive the wheels; wheel friction changes between asphalt and off-road.
+- Curved road pieces and checkpoints align with the local road tangent. Selected bends have collision-enabled guardrail sections.
+- Four lightweight AI traffic cars follow the route in lane offsets and recycle at the far end.
+- These are development implementations, not yet calibrated or verified against real vehicle telemetry. Professional 3D asset production, richer traffic AI, bridges/rivers, audio, and physical-device testing remain.

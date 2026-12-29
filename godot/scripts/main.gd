@@ -3,13 +3,12 @@ extends Node3D
 const ROAD_WIDTH := 11.0
 const ROAD_LENGTH := 820.0
 const MAX_SPEED := 32.0
-const ACCELERATION := 17.0
-const BRAKING := 30.0
-const TURN_RATE := 1.55
-const GRAVITY := 24.0
-const REVERSE_SPEED := 9.0
+const ENGINE_FORCE := 5200.0
+const REVERSE_FORCE := 2600.0
+const BRAKE_FORCE := 75.0
+const MAX_STEERING_ANGLE := 0.48
 
-var car: CharacterBody3D
+var car: VehicleBody3D
 var camera: Camera3D
 var hud: Label
 var speed := 0.0
@@ -23,7 +22,7 @@ var gyro_center := 0.0
 var gyro_button: Button
 var camera_button: Button
 var camera_mode := 0
-var wheel_nodes: Array[MeshInstance3D] = []
+var wheel_nodes: Array[VehicleWheel3D] = []
 var brake_lights: Array[MeshInstance3D] = []
 var plate_nodes: Array[Label3D] = []
 var steering_visual: Button
@@ -33,6 +32,14 @@ var checkpoint_index := 0
 var checkpoint_z := -160.0
 var mission_complete := false
 var checkpoint_gates: Array[Node3D] = []
+var roadside_barriers: Array[StaticBody3D] = []
+var lateral_speed := 0.0
+var world_environment: WorldEnvironment
+var sun_light: DirectionalLight3D
+var environment_profile: OptionButton
+var traffic_vehicles: Array[CharacterBody3D] = []
+var traffic_lanes: Array[float] = []
+var traffic_speeds: Array[float] = []
 
 func _ready() -> void:
     randomize()
@@ -41,12 +48,19 @@ func _ready() -> void:
     _make_road()
     _make_checkpoint_gates()
     _make_forest()
+    _make_traffic()
     _make_vehicle()
     _make_camera()
     _make_hud()
 
 func _road_x(z: float) -> float:
     return sin(-z * 0.006) * 15.0 + sin(-z * 0.017) * 4.0
+
+func _road_yaw(z: float) -> float:
+    # Align each road segment with the local road tangent instead of leaving
+    # every segment axis-aligned on a curved mountain route.
+    var derivative := -0.09 * cos(-z * 0.006) - 0.068 * cos(-z * 0.017)
+    return atan(derivative)
 
 func _make_world() -> void:
     var world := WorldEnvironment.new()
@@ -75,14 +89,15 @@ func _make_world() -> void:
     env.fog_light_color = Color("#aab8ad")
     env.fog_density = 0.0015 if mobile_profile else 0.0018
     world.environment = env
+    world_environment = world
     add_child(world)
-    var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-42, -32, 0)
-    sun.light_energy = 1.15 if mobile_profile else 1.35
-    sun.shadow_enabled = true
+    sun_light = DirectionalLight3D.new()
+    sun_light.rotation_degrees = Vector3(-42, -32, 0)
+    sun_light.light_energy = 1.15 if mobile_profile else 1.35
+    sun_light.shadow_enabled = true
     if not mobile_profile:
-        sun.directional_shadow_max_distance = 180.0
-    add_child(sun)
+        sun_light.directional_shadow_max_distance = 180.0
+    add_child(sun_light)
 
 func _make_terrain() -> void:
     var floor_body := StaticBody3D.new()
@@ -130,6 +145,7 @@ func _make_road() -> void:
         var center := Vector3(_road_x(z), -0.32, z)
         var road_body := StaticBody3D.new()
         road_body.position = center
+        road_body.rotation.y = _road_yaw(z)
         var road_mesh := BoxMesh.new()
         road_mesh.size = Vector3(ROAD_WIDTH, 0.28, 33.0)
         var road_visual := MeshInstance3D.new()
@@ -147,9 +163,9 @@ func _make_road() -> void:
             var line_mesh := BoxMesh.new()
             line_mesh.size = Vector3(0.16, 0.035, 32.0)
             line.mesh = line_mesh
-            line.position = center + Vector3(side * (ROAD_WIDTH * 0.47), 0.16, 0)
+            line.position = Vector3(side * (ROAD_WIDTH * 0.47), 0.16, 0)
             line.material_override = edge_mat
-            add_child(line)
+            road_body.add_child(line)
 
 func _make_checkpoint_gates() -> void:
     var post_mat := StandardMaterial3D.new()
@@ -163,6 +179,7 @@ func _make_checkpoint_gates() -> void:
         var z := -160.0 - float(index) * 160.0
         var gate := Node3D.new()
         gate.position = Vector3(_road_x(z), -0.2, z)
+        gate.rotation.y = _road_yaw(z)
         var left_post := MeshInstance3D.new()
         var post_mesh := BoxMesh.new()
         post_mesh.size = Vector3(0.38, 4.0, 0.38)
@@ -221,16 +238,89 @@ func _make_tree(at: Vector3, size: float) -> void:
         tree.add_child(crown)
     add_child(tree)
 
+func _make_roadside_barrier(z: float, side: float) -> void:
+    var barrier := StaticBody3D.new()
+    barrier.position = Vector3(_road_x(z) + side * (ROAD_WIDTH * 0.66), 0.35, z)
+    barrier.rotation.y = _road_yaw(z)
+    var rail := MeshInstance3D.new()
+    var rail_mesh := BoxMesh.new()
+    rail_mesh.size = Vector3(0.22, 0.28, 18.0)
+    rail.mesh = rail_mesh
+    var metal := StandardMaterial3D.new()
+    metal.albedo_color = Color("#777f80")
+    metal.metallic = 0.72
+    metal.roughness = 0.38
+    rail.material_override = metal
+    barrier.add_child(rail)
+    var shape := CollisionShape3D.new()
+    var box := BoxShape3D.new()
+    box.size = rail_mesh.size
+    shape.shape = box
+    barrier.add_child(shape)
+    add_child(barrier)
+    roadside_barriers.append(barrier)
+
 func _make_forest() -> void:
     for i in range(180):
         var z := -randf_range(8.0, ROAD_LENGTH)
         var side := -1.0 if i % 2 == 0 else 1.0
         var x := _road_x(z) + side * randf_range(10.0, 38.0)
         _make_tree(Vector3(x, -0.75, z), randf_range(0.75, 1.65))
+    # Guard rails are placed on selected exposed bends; collision is enabled.
+    for i in range(24):
+        var z_barrier := -float(i) * 32.0 - 28.0
+        var exposed_side := -1.0 if i % 2 == 0 else 1.0
+        _make_roadside_barrier(z_barrier, exposed_side)
+
+func _make_traffic() -> void:
+    # Lightweight AI traffic follows the curved road in the same direction.
+    # It is intentionally kept simple until full traffic behaviour is profiled.
+    for i in range(4):
+        var z := -90.0 - float(i) * 170.0
+        var lane := -2.45 if i % 2 == 0 else 2.45
+        var traffic := CharacterBody3D.new()
+        traffic.position = Vector3(_road_x(z) + lane, 0.35, z)
+        traffic.rotation.y = _road_yaw(z)
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(1.72, 0.9, 3.35)
+        collision.shape = shape
+        traffic.add_child(collision)
+        var body := MeshInstance3D.new()
+        var body_mesh := BoxMesh.new()
+        body_mesh.size = Vector3(1.72, 0.62, 3.35)
+        body.mesh = body_mesh
+        body.position.y = 0.02
+        var paint := StandardMaterial3D.new()
+        paint.albedo_color = [Color("#d6d0c0"), Color("#315d86"), Color("#b6a34d"), Color("#6e7775")][i]
+        paint.metallic = 0.18
+        paint.roughness = 0.48
+        body.material_override = paint
+        traffic.add_child(body)
+        var cabin := MeshInstance3D.new()
+        var cabin_mesh := BoxMesh.new()
+        cabin_mesh.size = Vector3(1.36, 0.52, 1.45)
+        cabin.mesh = cabin_mesh
+        cabin.position = Vector3(0, 0.55, -0.12)
+        var glass := StandardMaterial3D.new()
+        glass.albedo_color = Color("#233c4a")
+        glass.metallic = 0.22
+        glass.roughness = 0.26
+        cabin.material_override = glass
+        traffic.add_child(cabin)
+        add_child(traffic)
+        traffic_vehicles.append(traffic)
+        traffic_lanes.append(lane)
+        traffic_speeds.append(8.5 + float(i % 2) * 2.0)
 
 func _make_vehicle() -> void:
-    car = CharacterBody3D.new()
-    car.position = Vector3(_road_x(4.0), 0.4, 4.0)
+    car = VehicleBody3D.new()
+    car.position = Vector3(_road_x(4.0), 0.3, 4.0)
+    car.mass = 1450.0
+    car.linear_damp = 0.08
+    car.angular_damp = 1.2
+    car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+    car.center_of_mass = Vector3(0, -0.32, 0)
     add_child(car)
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -261,19 +351,31 @@ func _make_vehicle() -> void:
     car.add_child(cabin)
     for side in [-1.0, 1.0]:
         for z in [-1.25, 1.25]:
-            var wheel := MeshInstance3D.new()
+            var wheel := VehicleWheel3D.new()
+            wheel.position = Vector3(side * 0.96, -0.05, z)
+            wheel.wheel_radius = 0.39
+            wheel.wheel_rest_length = 0.18
+            wheel.suspension_travel = 0.22
+            wheel.suspension_stiffness = 28.0
+            wheel.damping_compression = 0.82
+            wheel.damping_relaxation = 0.9
+            wheel.wheel_friction_slip = 1.65
+            wheel.wheel_roll_influence = 0.08
+            wheel.use_as_traction = true
+            wheel.use_as_steering = z < 0.0
+            car.add_child(wheel)
+            var wheel_visual := MeshInstance3D.new()
             var wheel_mesh := CylinderMesh.new()
             wheel_mesh.top_radius = 0.39
             wheel_mesh.bottom_radius = 0.39
             wheel_mesh.height = 0.24
-            wheel.mesh = wheel_mesh
-            wheel.rotation_degrees.z = 90
-            wheel.position = Vector3(side * 0.96, -0.2, z)
+            wheel_visual.mesh = wheel_mesh
+            wheel_visual.rotation_degrees.z = 90
             var rubber := StandardMaterial3D.new()
             rubber.albedo_color = Color("#151719")
             rubber.roughness = 0.92
-            wheel.material_override = rubber
-            car.add_child(wheel)
+            wheel_visual.material_override = rubber
+            wheel.add_child(wheel_visual)
             wheel_nodes.append(wheel)
 
     # Front bumper, grille, headlamps and rear brake lamps add vehicle definition.
@@ -424,6 +526,50 @@ func _make_hud() -> void:
     layer.add_child(camera_button)
     camera_button.visible = OS.has_feature("mobile")
 
+    environment_profile = OptionButton.new()
+    environment_profile.add_item("GRAPHICS: LOW", 0)
+    environment_profile.add_item("GRAPHICS: MEDIUM", 1)
+    environment_profile.add_item("GRAPHICS: HIGH", 2)
+    environment_profile.add_item("GRAPHICS: ULTRA", 3)
+    environment_profile.selected = 1 if OS.has_feature("mobile") else 2
+    environment_profile.anchor_left = 1.0
+    environment_profile.anchor_right = 1.0
+    environment_profile.position = Vector2(-184, 146)
+    environment_profile.custom_minimum_size = Vector2(164, 42)
+    environment_profile.focus_mode = Control.FOCUS_NONE
+    environment_profile.item_selected.connect(_apply_graphics_preset)
+    layer.add_child(environment_profile)
+    _apply_graphics_preset(environment_profile.selected)
+
+func _apply_graphics_preset(index: int) -> void:
+    if world_environment == null or sun_light == null:
+        return
+    var preset := mini(index, 2) if OS.has_feature("mobile") else clampi(index, 0, 3)
+    var env := world_environment.environment
+    env.glow_enabled = preset >= 2 and not OS.has_feature("mobile")
+    env.ssao_enabled = preset >= 2 and not OS.has_feature("mobile")
+    sun_light.shadow_enabled = preset >= 1
+    if preset == 0:
+        sun_light.light_energy = 1.0
+        env.ambient_light_energy = 0.85
+        env.fog_density = 0.0012
+    elif preset == 1:
+        sun_light.light_energy = 1.15
+        env.ambient_light_energy = 1.0
+        env.fog_density = 0.0015
+    else:
+        sun_light.light_energy = 1.35
+        env.ambient_light_energy = 1.05
+        env.fog_density = 0.0018
+    if preset == 3:
+        env.glow_enabled = true
+        env.ssao_enabled = true
+        sun_light.directional_shadow_max_distance = 240.0
+    elif not OS.has_feature("mobile"):
+        sun_light.directional_shadow_max_distance = 180.0
+    if environment_profile != null and environment_profile.selected != preset:
+        environment_profile.select(preset)
+
 func _toggle_camera() -> void:
     camera_mode = 1 - camera_mode
     if camera_button != null:
@@ -457,49 +603,65 @@ func _set_gyro_enabled(enabled: bool) -> void:
     if gyro_button != null:
         gyro_button.text = "GYRO: ON" if enabled else "GYRO: OFF"
 
+func _update_traffic(delta: float) -> void:
+    for i in range(traffic_vehicles.size()):
+        var traffic := traffic_vehicles[i]
+        var lane := traffic_lanes[i]
+        var z := traffic.global_position.z
+        if z < -790.0:
+            z = -65.0 - float(i) * 24.0
+            traffic.global_position.z = z
+        var yaw := _road_yaw(z)
+        traffic.rotation.y = yaw
+        var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+        traffic.move_and_collide(forward * traffic_speeds[i] * delta)
+        var target_x := _road_x(traffic.global_position.z) + lane
+        traffic.global_position.x = lerpf(traffic.global_position.x, target_x, minf(delta * 3.0, 1.0))
+
 func _physics_process(delta: float) -> void:
+    _update_traffic(delta)
     var accelerating := Input.is_action_pressed("accelerate") or touch_accel
     var braking := Input.is_action_pressed("brake") or touch_brake
     var left := Input.is_action_pressed("steer_left") or touch_left
     var right := Input.is_action_pressed("steer_right") or touch_right
     var road_offset := absf(car.global_position.x - _road_x(car.global_position.z))
     var on_road := road_offset <= ROAD_WIDTH * 0.58
-    var target_speed := MAX_SPEED if on_road else MAX_SPEED * 0.42
-    if fuel <= 0.0:
-        target_speed = 0.0
-
-    if accelerating:
-        if speed < 0.0:
-            speed = move_toward(speed, 0.0, BRAKING * delta)
-        else:
-            speed = move_toward(speed, target_speed, ACCELERATION * (1.0 if on_road else 0.55) * delta)
-    elif braking:
-        if speed > 0.0:
-            speed = move_toward(speed, 0.0, BRAKING * delta)
-        else:
-            speed = move_toward(speed, -REVERSE_SPEED, ACCELERATION * 0.45 * delta)
-    else:
-        speed = move_toward(speed, 0.0, (4.5 if on_road else 9.0) * delta)
+    speed = -car.linear_velocity.dot(car.global_transform.basis.z)
 
     var steer_input := float(right) - float(left)
     if gyro_enabled and OS.has_feature("mobile"):
-        # Gravity sensor tilt acts as tilt steering; buttons remain available as override.
         var tilt := Input.get_gravity().x - gyro_center
         var tilt_value := 0.0 if absf(tilt) < 0.10 else clampf(tilt * 0.24, -1.0, 1.0)
         steer_input = tilt_value
         if left or right:
             steer_input = float(right) - float(left)
-    steering = move_toward(steering, steer_input, 3.4 * delta)
+    steering = move_toward(steering, steer_input, 2.8 * delta)
     if steering_visual != null:
         steering_visual.rotation = -steering * 0.72
-    var direction_sign := -1.0 if speed < 0.0 else 1.0
-    car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0) * direction_sign
-    car.velocity.x = -car.global_transform.basis.z.x * speed
-    car.velocity.z = -car.global_transform.basis.z.z * speed
-    car.velocity.y -= GRAVITY * delta
-    car.move_and_slide()
-    if car.is_on_floor() and car.velocity.y < 0.0:
-        car.velocity.y = -0.5
+    car.steering = -steering * MAX_STEERING_ANGLE * clampf(absf(speed) / 8.0, 0.18, 1.0)
+
+    # Engine, brake and reverse forces are applied through the vehicle physics body.
+    car.engine_force = 0.0
+    car.brake = 0.0
+    if fuel > 0.0:
+        if accelerating:
+            if speed < -0.8:
+                car.brake = BRAKE_FORCE
+            else:
+                car.engine_force = ENGINE_FORCE if on_road else ENGINE_FORCE * 0.62
+        elif braking:
+            if speed > 0.8:
+                car.brake = BRAKE_FORCE
+            else:
+                car.engine_force = -REVERSE_FORCE
+    elif absf(speed) > 0.1:
+        car.brake = BRAKE_FORCE * 0.7
+
+    # Surface friction changes tyre slip behaviour between asphalt and loose ground.
+    var surface_grip := 1.65 if on_road else 0.72
+    for wheel in wheel_nodes:
+        wheel.wheel_friction_slip = surface_grip
+
 
     distance += absf(speed) * delta
     fuel = maxf(fuel - absf(speed) * delta * 0.0008, 0.0)
@@ -508,8 +670,7 @@ func _physics_process(delta: float) -> void:
         checkpoint_z -= 160.0
         if checkpoint_index >= checkpoint_gates.size():
             mission_complete = true
-    for wheel in wheel_nodes:
-        wheel.rotate_x(speed * delta * 0.75)
+    speed = -car.linear_velocity.dot(car.global_transform.basis.z)
     for lamp in brake_lights:
         lamp.visible = true
         var lamp_material := lamp.material_override as StandardMaterial3D
