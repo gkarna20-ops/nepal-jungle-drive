@@ -37,6 +37,9 @@ var lateral_speed := 0.0
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var environment_profile: OptionButton
+var traffic_vehicles: Array[CharacterBody3D] = []
+var traffic_lanes: Array[float] = []
+var traffic_speeds: Array[float] = []
 
 func _ready() -> void:
     randomize()
@@ -45,6 +48,7 @@ func _ready() -> void:
     _make_road()
     _make_checkpoint_gates()
     _make_forest()
+    _make_traffic()
     _make_vehicle()
     _make_camera()
     _make_hud()
@@ -267,6 +271,47 @@ func _make_forest() -> void:
         var z_barrier := -float(i) * 32.0 - 28.0
         var exposed_side := -1.0 if i % 2 == 0 else 1.0
         _make_roadside_barrier(z_barrier, exposed_side)
+
+func _make_traffic() -> void:
+    # Lightweight AI traffic follows the curved road in the same direction.
+    # It is intentionally kept simple until full traffic behaviour is profiled.
+    for i in range(4):
+        var z := -90.0 - float(i) * 170.0
+        var lane := -2.45 if i % 2 == 0 else 2.45
+        var traffic := CharacterBody3D.new()
+        traffic.position = Vector3(_road_x(z) + lane, 0.35, z)
+        traffic.rotation.y = _road_yaw(z)
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(1.72, 0.9, 3.35)
+        collision.shape = shape
+        traffic.add_child(collision)
+        var body := MeshInstance3D.new()
+        var body_mesh := BoxMesh.new()
+        body_mesh.size = Vector3(1.72, 0.62, 3.35)
+        body.mesh = body_mesh
+        body.position.y = 0.02
+        var paint := StandardMaterial3D.new()
+        paint.albedo_color = [Color("#d6d0c0"), Color("#315d86"), Color("#b6a34d"), Color("#6e7775")][i]
+        paint.metallic = 0.18
+        paint.roughness = 0.48
+        body.material_override = paint
+        traffic.add_child(body)
+        var cabin := MeshInstance3D.new()
+        var cabin_mesh := BoxMesh.new()
+        cabin_mesh.size = Vector3(1.36, 0.52, 1.45)
+        cabin.mesh = cabin_mesh
+        cabin.position = Vector3(0, 0.55, -0.12)
+        var glass := StandardMaterial3D.new()
+        glass.albedo_color = Color("#233c4a")
+        glass.metallic = 0.22
+        glass.roughness = 0.26
+        cabin.material_override = glass
+        traffic.add_child(cabin)
+        add_child(traffic)
+        traffic_vehicles.append(traffic)
+        traffic_lanes.append(lane)
+        traffic_speeds.append(8.5 + float(i % 2) * 2.0)
 
 func _make_vehicle() -> void:
     car = VehicleBody3D.new()
@@ -558,7 +603,23 @@ func _set_gyro_enabled(enabled: bool) -> void:
     if gyro_button != null:
         gyro_button.text = "GYRO: ON" if enabled else "GYRO: OFF"
 
+func _update_traffic(delta: float) -> void:
+    for i in range(traffic_vehicles.size()):
+        var traffic := traffic_vehicles[i]
+        var lane := traffic_lanes[i]
+        var z := traffic.global_position.z
+        if z < -790.0:
+            z = -65.0 - float(i) * 24.0
+            traffic.global_position.z = z
+        var yaw := _road_yaw(z)
+        traffic.rotation.y = yaw
+        var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+        traffic.move_and_collide(forward * traffic_speeds[i] * delta)
+        var target_x := _road_x(traffic.global_position.z) + lane
+        traffic.global_position.x = lerpf(traffic.global_position.x, target_x, minf(delta * 3.0, 1.0))
+
 func _physics_process(delta: float) -> void:
+    _update_traffic(delta)
     var accelerating := Input.is_action_pressed("accelerate") or touch_accel
     var braking := Input.is_action_pressed("brake") or touch_brake
     var left := Input.is_action_pressed("steer_left") or touch_left
