@@ -8,6 +8,7 @@ run/main_scene="res://scenes/boot.tscn"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/handheld/orientation=1
 
 [rendering]
 renderer/rendering_method="forward_plus"
@@ -20,3 +21,8 @@ accelerate={"deadzone":0.2,"events":[{"physical_keycode":87},{"physical_keycode"
 brake={"deadzone":0.2,"events":[{"physical_keycode":83},{"physical_keycode":4194322}]}
 steer_left={"deadzone":0.2,"events":[{"physical_keycode":65},{"physical_keycode":4194319}]}
 steer_right={"deadzone":0.2,"events":[{"physical_keycode":68},{"physical_keycode":4194321}]}
+
+[input_devices]
+sensors/enable_accelerometer=true
+sensors/enable_gravity=true
+sensors/enable_gyroscope=true
