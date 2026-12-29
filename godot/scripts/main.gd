@@ -33,6 +33,10 @@ var checkpoint_index := 0
 var checkpoint_z := -160.0
 var mission_complete := false
 var checkpoint_gates: Array[Node3D] = []
+var lateral_speed := 0.0
+var world_environment: WorldEnvironment
+var sun_light: DirectionalLight3D
+var environment_profile: OptionButton
 
 func _ready() -> void:
     randomize()
@@ -75,14 +79,15 @@ func _make_world() -> void:
     env.fog_light_color = Color("#aab8ad")
     env.fog_density = 0.0015 if mobile_profile else 0.0018
     world.environment = env
+    world_environment = world
     add_child(world)
-    var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-42, -32, 0)
-    sun.light_energy = 1.15 if mobile_profile else 1.35
-    sun.shadow_enabled = true
+    sun_light = DirectionalLight3D.new()
+    sun_light.rotation_degrees = Vector3(-42, -32, 0)
+    sun_light.light_energy = 1.15 if mobile_profile else 1.35
+    sun_light.shadow_enabled = true
     if not mobile_profile:
-        sun.directional_shadow_max_distance = 180.0
-    add_child(sun)
+        sun_light.directional_shadow_max_distance = 180.0
+    add_child(sun_light)
 
 func _make_terrain() -> void:
     var floor_body := StaticBody3D.new()
@@ -424,6 +429,50 @@ func _make_hud() -> void:
     layer.add_child(camera_button)
     camera_button.visible = OS.has_feature("mobile")
 
+    environment_profile = OptionButton.new()
+    environment_profile.add_item("GRAPHICS: LOW", 0)
+    environment_profile.add_item("GRAPHICS: MEDIUM", 1)
+    environment_profile.add_item("GRAPHICS: HIGH", 2)
+    environment_profile.add_item("GRAPHICS: ULTRA", 3)
+    environment_profile.selected = 1 if OS.has_feature("mobile") else 2
+    environment_profile.anchor_left = 1.0
+    environment_profile.anchor_right = 1.0
+    environment_profile.position = Vector2(-184, 146)
+    environment_profile.custom_minimum_size = Vector2(164, 42)
+    environment_profile.focus_mode = Control.FOCUS_NONE
+    environment_profile.item_selected.connect(_apply_graphics_preset)
+    layer.add_child(environment_profile)
+    _apply_graphics_preset(environment_profile.selected)
+
+func _apply_graphics_preset(index: int) -> void:
+    if world_environment == null or sun_light == null:
+        return
+    var preset := mini(index, 2) if OS.has_feature("mobile") else clampi(index, 0, 3)
+    var env := world_environment.environment
+    env.glow_enabled = preset >= 2 and not OS.has_feature("mobile")
+    env.ssao_enabled = preset >= 2 and not OS.has_feature("mobile")
+    sun_light.shadow_enabled = preset >= 1
+    if preset == 0:
+        sun_light.light_energy = 1.0
+        env.ambient_light_energy = 0.85
+        env.fog_density = 0.0012
+    elif preset == 1:
+        sun_light.light_energy = 1.15
+        env.ambient_light_energy = 1.0
+        env.fog_density = 0.0015
+    else:
+        sun_light.light_energy = 1.35
+        env.ambient_light_energy = 1.05
+        env.fog_density = 0.0018
+    if preset == 3:
+        env.glow_enabled = true
+        env.ssao_enabled = true
+        sun_light.directional_shadow_max_distance = 240.0
+    elif not OS.has_feature("mobile"):
+        sun_light.directional_shadow_max_distance = 180.0
+    if environment_profile != null and environment_profile.selected != preset:
+        environment_profile.select(preset)
+
 func _toggle_camera() -> void:
     camera_mode = 1 - camera_mode
     if camera_button != null:
@@ -494,8 +543,15 @@ func _physics_process(delta: float) -> void:
         steering_visual.rotation = -steering * 0.72
     var direction_sign := -1.0 if speed < 0.0 else 1.0
     car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0) * direction_sign
-    car.velocity.x = -car.global_transform.basis.z.x * speed
-    car.velocity.z = -car.global_transform.basis.z.z * speed
+    # Simplified tyre model: lateral slip is resisted by available road grip.
+    # Off-road surfaces have substantially less grip, so the vehicle slides wider.
+    var forward_axis := -car.global_transform.basis.z
+    var right_axis := car.global_transform.basis.x
+    var tyre_grip := 14.0 if on_road else 3.4
+    var lateral_target := -steering * absf(speed) * 0.16
+    lateral_speed = move_toward(lateral_speed, lateral_target, tyre_grip * delta)
+    car.velocity.x = forward_axis.x * speed + right_axis.x * lateral_speed
+    car.velocity.z = forward_axis.z * speed + right_axis.z * lateral_speed
     car.velocity.y -= GRAVITY * delta
     car.move_and_slide()
     if car.is_on_floor() and car.velocity.y < 0.0:

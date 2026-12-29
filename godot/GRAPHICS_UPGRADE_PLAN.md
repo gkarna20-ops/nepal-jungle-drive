@@ -44,3 +44,9 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Keep all work on `godot-development`; do not merge to `main` or call a build final until the full game and device tests pass.
 - Android quality is selected according to device capability, thermals and memory; no promise of native 4K rendering on every phone.
 - Existing Made in Nepal and Developer: Ganesh Karna branding and boot screen remain.
+
+
+## Handling and in-game graphics controls (current development batch)
+- Added a tyre-grip/lateral-slip approximation: steering produces lateral velocity, with stronger recovery on paved road and lower grip off-road. This is a handling model improvement, not a replacement for a calibrated RigidBody/VehicleBody suspension system.
+- Added Low / Medium / High / Ultra graphics selection. Mobile is capped at High to avoid enabling desktop-only post-processing; desktop Ultra enables glow, SSAO and a longer shadow distance.
+- The settings currently adjust environment lighting, shadows, fog and post-processing. Dynamic resolution scaling, GPU timing, thermal telemetry and device-specific tuning remain future work.

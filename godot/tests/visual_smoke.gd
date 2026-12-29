@@ -48,6 +48,16 @@ func _run_checks() -> void:
         _fail("Fuel and mission progression systems are missing.")
         return
 
+    if scene.get("environment_profile") == null or not (scene.get("environment_profile") is OptionButton):
+        _fail("Graphics quality selector is missing.")
+        return
+    if scene.get("world_environment") == null or scene.get("sun_light") == null:
+        _fail("Adaptive environment and lighting controls are missing.")
+        return
+    if scene.get("lateral_speed") == null:
+        _fail("Tyre lateral-grip simulation state is missing.")
+        return
+
     var mesh_count := _count_meshes(scene)
     if mesh_count < 200:
         _fail("Expected environment geometry was not created; mesh count: %d" % mesh_count)
