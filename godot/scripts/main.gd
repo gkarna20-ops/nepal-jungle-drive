@@ -47,17 +47,26 @@ func _make_world() -> void:
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.62, 0.69, 0.72)
-    env.ambient_light_energy = 0.9
+    var mobile_profile := OS.has_feature("mobile")
+    env.ambient_light_energy = 1.0 if mobile_profile else 0.82
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.glow_enabled = not mobile_profile
+    env.glow_intensity = 0.32
+    if not mobile_profile:
+        env.ssao_enabled = true
+        env.ssao_radius = 2.0
+        env.ssao_intensity = 1.15
     env.fog_enabled = true
     env.fog_light_color = Color("#aab8ad")
-    env.fog_density = 0.0018
+    env.fog_density = 0.0015 if mobile_profile else 0.0018
     world.environment = env
     add_child(world)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-42, -32, 0)
-    sun.light_energy = 1.25
+    sun.light_energy = 1.15 if mobile_profile else 1.35
     sun.shadow_enabled = true
+    if not mobile_profile:
+        sun.directional_shadow_max_distance = 180.0
     add_child(sun)
 
 func _make_terrain() -> void:
