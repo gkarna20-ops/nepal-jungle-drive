@@ -25,6 +25,8 @@ var camera_button: Button
 var camera_mode := 0
 var wheel_nodes: Array[MeshInstance3D] = []
 var brake_lights: Array[MeshInstance3D] = []
+var plate_nodes: Array[Label3D] = []
+var steering_visual: Button
 var distance := 0.0
 
 func _ready() -> void:
@@ -277,6 +279,37 @@ func _make_vehicle() -> void:
         car.add_child(tail)
         brake_lights.append(tail)
 
+    # Nepal-style registration plates on both ends of the vehicle.
+    _add_nepal_plate(Vector3(0, 0.02, -2.035), PI)
+    _add_nepal_plate(Vector3(0, 0.02, 2.035), 0.0)
+
+func _add_nepal_plate(at: Vector3, facing: float) -> void:
+    var plate := MeshInstance3D.new()
+    var plate_mesh := BoxMesh.new()
+    plate_mesh.size = Vector3(1.12, 0.27, 0.045)
+    plate.mesh = plate_mesh
+    plate.position = at
+    var plate_material := StandardMaterial3D.new()
+    plate_material.albedo_color = Color("#f4f1df")
+    plate_material.metallic = 0.12
+    plate_material.roughness = 0.48
+    plate.material_override = plate_material
+    car.add_child(plate)
+
+    var registration := Label3D.new()
+    registration.text = "को १-०१-००१ च १२३४"
+    registration.font_size = 30
+    registration.pixel_size = 0.0038
+    registration.position = at + Vector3(0, 0, -0.027 if facing == PI else 0.027)
+    registration.rotation.y = facing
+    registration.modulate = Color("#17212a")
+    registration.outline_size = 3
+    registration.outline_modulate = Color("#ffffff")
+    registration.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    registration.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    car.add_child(registration)
+    plate_nodes.append(registration)
+
 func _make_camera() -> void:
     camera = Camera3D.new()
     camera.position = car.position + Vector3(0, 6.4, 10.5)
@@ -318,6 +351,20 @@ func _make_hud() -> void:
     gyro_button.toggled.connect(_set_gyro_enabled)
     layer.add_child(gyro_button)
     gyro_button.visible = OS.has_feature("mobile")
+
+    # A visible steering-wheel indicator rotates with the steering input.
+    steering_visual = Button.new()
+    steering_visual.text = "◉"
+    steering_visual.custom_minimum_size = Vector2(112, 112)
+    steering_visual.position = Vector2(22, -250)
+    steering_visual.anchor_top = 1.0
+    steering_visual.anchor_bottom = 1.0
+    steering_visual.focus_mode = Control.FOCUS_NONE
+    steering_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    steering_visual.add_theme_font_size_override("font_size", 66)
+    steering_visual.add_theme_color_override("font_color", Color("#f2d7a0"))
+    steering_visual.add_theme_color_override("font_hover_color", Color("#f2d7a0"))
+    layer.add_child(steering_visual)
 
     camera_button = Button.new()
     camera_button.text = "CAMERA"
@@ -394,6 +441,8 @@ func _physics_process(delta: float) -> void:
         if left or right:
             steer_input = float(right) - float(left)
     steering = move_toward(steering, steer_input, 3.4 * delta)
+    if steering_visual != null:
+        steering_visual.rotation = -steering * 0.72
     var direction_sign := -1.0 if speed < 0.0 else 1.0
     car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0) * direction_sign
     car.velocity.x = -car.global_transform.basis.z.x * speed

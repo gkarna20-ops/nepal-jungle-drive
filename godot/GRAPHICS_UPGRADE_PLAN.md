@@ -21,6 +21,10 @@ Target: Godot 4, Windows x64 and Android ARM64.
 4. Graphics settings: Low / Medium / High / Ultra presets, desktop 4K output option, Android adaptive resolution and performance safeguards.
 5. Validation: Godot import/parse, scene smoke tests, Android APK and Windows EXE builds, then real-device visual and performance testing.
 
+## Nepal vehicle identity and steering UI
+- Front and rear registration plates use Nepali script and numerals (sample Koshi Province registration: `को १-०१-००१ च १२३४`). Replace this sample with a user-selected registration before a public release.
+- A steering-wheel visual indicator rotates with the steering input; the existing left/right touch buttons and optional tilt steering remain available.
+
 ## Current implementation scope
 - The current branch contains a procedural prototype. Procedural scenery and simple meshes are not equivalent to professionally authored photorealistic 3D assets.
 - This batch improves the playable foundation and mobile controls; full photorealism still requires production vehicle/environment models, PBR texture sets, authored audio, route content and device-side visual profiling.

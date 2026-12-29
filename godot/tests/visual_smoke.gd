@@ -32,6 +32,12 @@ func _run_checks() -> void:
     if scene.get("wheel_nodes") == null or scene.get("wheel_nodes").size() != 4:
         _fail("Vehicle wheel visuals are incomplete.")
         return
+    if scene.get("plate_nodes") == null or scene.get("plate_nodes").size() != 2:
+        _fail("Nepali registration plates are missing from the vehicle.")
+        return
+    if scene.get("steering_visual") == null or not (scene.get("steering_visual") is Button):
+        _fail("Steering wheel feedback indicator is missing.")
+        return
     if scene.get("touch_accel") == null or scene.get("touch_brake") == null:
         _fail("Touch accelerator or brake state is missing.")
         return

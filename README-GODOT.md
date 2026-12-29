@@ -7,7 +7,9 @@ Godot 4 project for the Android and Windows driving simulator.
 - Procedurally generated forest roadside and mountain scenery
 - Third-person follow camera
 - Keyboard driving controls (WASD / arrows)
-- On-screen touch controls for Android
+- On-screen accelerator, brake/reverse and left/right touch controls for Android
+- Steering-wheel visual feedback and optional gyroscope tilt steering
+- Nepali-script registration plates on front and rear of the vehicle
 - Speed and distance HUD
 
 ## Safety and validation
