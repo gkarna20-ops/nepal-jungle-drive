@@ -1,163 +1,241 @@
 extends Node3D
 
+const ROAD_WIDTH := 11.0
+const ROAD_LENGTH := 820.0
+const MAX_SPEED := 32.0
+const ACCELERATION := 17.0
+const BRAKING := 30.0
+const TURN_RATE := 1.55
+
 var car: CharacterBody3D
 var camera: Camera3D
+var hud: Label
 var speed := 0.0
 var steering := 0.0
-var hud: Label
 var touch_left := false
 var touch_right := false
 var touch_accel := false
 var touch_brake := false
-
-const MAX_SPEED := 34.0
-const ACCELERATION := 18.0
-const BRAKING := 28.0
-const TURN_RATE := 1.65
+var distance := 0.0
 
 func _ready() -> void:
+    randomize()
     _make_world()
+    _make_terrain()
     _make_road()
     _make_forest()
     _make_vehicle()
     _make_camera()
     _make_hud()
 
+func _road_x(z: float) -> float:
+    return sin(-z * 0.006) * 15.0 + sin(-z * 0.017) * 4.0
+
 func _make_world() -> void:
-    var env_node := WorldEnvironment.new()
+    var world := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
-    env.sky = Sky.new()
-    env.sky.sky_material = ProceduralSkyMaterial.new()
+    var sky := Sky.new()
+    var sky_mat := ProceduralSkyMaterial.new()
+    sky_mat.sky_top_color = Color("#35658a")
+    sky_mat.sky_horizon_color = Color("#b8c8c2")
+    sky_mat.ground_bottom_color = Color("#263b32")
+    sky_mat.ground_horizon_color = Color("#7d8b79")
+    sky.sky_material = sky_mat
+    env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.58, 0.67, 0.73)
-    env.ambient_light_energy = 0.85
-    env_node.environment = env
-    add_child(env_node)
+    env.ambient_light_color = Color(0.62, 0.69, 0.72)
+    env.ambient_light_energy = 0.9
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    world.environment = env
+    add_child(world)
     var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-48, -28, 0)
-    sun.light_energy = 1.15
+    sun.rotation_degrees = Vector3(-42, -32, 0)
+    sun.light_energy = 1.25
+    sun.shadow_enabled = true
     add_child(sun)
-    var ground := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(260, 900)
-    ground.mesh = plane
-    ground.position = Vector3(0, -0.5, -360)
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color("#254b36")
-    mat.roughness = 1.0
-    ground.material_override = mat
-    add_child(ground)
+
+func _make_terrain() -> void:
+    var floor_body := StaticBody3D.new()
+    floor_body.position = Vector3(0, -1.1, -390)
+    var floor_mesh := BoxMesh.new()
+    floor_mesh.size = Vector3(300, 1.0, 900)
+    var floor := MeshInstance3D.new()
+    floor.mesh = floor_mesh
+    var floor_mat := StandardMaterial3D.new()
+    floor_mat.albedo_color = Color("#294b36")
+    floor_mat.roughness = 1.0
+    floor.material_override = floor_mat
+    floor_body.add_child(floor)
+    var floor_shape := CollisionShape3D.new()
+    var floor_box := BoxShape3D.new()
+    floor_box.size = floor_mesh.size
+    floor_shape.shape = floor_box
+    floor_body.add_child(floor_shape)
+    add_child(floor_body)
+
+    for i in range(22):
+        for side in [-1.0, 1.0]:
+            var mountain := MeshInstance3D.new()
+            var peak := SphereMesh.new()
+            peak.radius = randf_range(18.0, 34.0)
+            peak.height = peak.radius * 2.1
+            mountain.mesh = peak
+            var z := -float(i) * 42.0 - 35.0
+            mountain.position = Vector3(_road_x(z) + side * randf_range(75.0, 125.0), peak.radius * 0.52 - 3.0, z)
+            mountain.scale = Vector3(randf_range(1.0, 1.8), randf_range(1.1, 2.0), randf_range(0.8, 1.4))
+            var rock := StandardMaterial3D.new()
+            rock.albedo_color = [Color("#53645b"), Color("#657267"), Color("#786e60")].pick_random()
+            rock.roughness = 1.0
+            mountain.material_override = rock
+            add_child(mountain)
 
 func _make_road() -> void:
-    for i in range(18):
-        var segment := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(11.0, 0.22, 42.0)
-        segment.mesh = mesh
-        segment.position = Vector3(sin(float(i) * 0.28) * 5.0, -0.12, -float(i) * 42.0)
-        var material := StandardMaterial3D.new()
-        material.albedo_color = Color("#393b3a")
-        material.roughness = 0.95
-        segment.material_override = material
-        add_child(segment)
+    var asphalt := StandardMaterial3D.new()
+    asphalt.albedo_color = Color("#343737")
+    asphalt.roughness = 0.96
+    var edge_mat := StandardMaterial3D.new()
+    edge_mat.albedo_color = Color("#d7cba8")
+    for i in range(26):
+        var z := -float(i) * 32.0 - 12.0
+        var center := Vector3(_road_x(z), -0.32, z)
+        var road_body := StaticBody3D.new()
+        road_body.position = center
+        var road_mesh := BoxMesh.new()
+        road_mesh.size = Vector3(ROAD_WIDTH, 0.28, 33.0)
+        var road_visual := MeshInstance3D.new()
+        road_visual.mesh = road_mesh
+        road_visual.material_override = asphalt
+        road_body.add_child(road_visual)
+        var road_collision := CollisionShape3D.new()
+        var road_shape := BoxShape3D.new()
+        road_shape.size = road_mesh.size
+        road_collision.shape = road_shape
+        road_body.add_child(road_collision)
+        add_child(road_body)
         for side in [-1.0, 1.0]:
-            var edge := MeshInstance3D.new()
-            var edge_mesh := BoxMesh.new()
-            edge_mesh.size = Vector3(0.18, 0.08, 42.0)
-            edge.mesh = edge_mesh
-            edge.position = segment.position + Vector3(side * 5.35, 0.13, 0)
-            var edge_mat := StandardMaterial3D.new()
-            edge_mat.albedo_color = Color("#e5d8b5")
-            edge.material_override = edge_mat
-            add_child(edge)
+            var line := MeshInstance3D.new()
+            var line_mesh := BoxMesh.new()
+            line_mesh.size = Vector3(0.16, 0.035, 32.0)
+            line.mesh = line_mesh
+            line.position = center + Vector3(side * (ROAD_WIDTH * 0.47), 0.16, 0)
+            line.material_override = edge_mat
+            add_child(line)
 
-func _make_tree(at: Vector3, scale_factor: float) -> void:
+func _make_tree(at: Vector3, size: float) -> void:
+    var tree := Node3D.new()
+    tree.position = at
+    tree.scale = Vector3.ONE * size
     var trunk := MeshInstance3D.new()
     var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius = 0.22 * scale_factor
-    trunk_mesh.bottom_radius = 0.35 * scale_factor
-    trunk_mesh.height = 2.4 * scale_factor
+    trunk_mesh.top_radius = 0.18
+    trunk_mesh.bottom_radius = 0.3
+    trunk_mesh.height = 2.7
     trunk.mesh = trunk_mesh
-    trunk.position = at + Vector3(0, 1.2 * scale_factor, 0)
+    trunk.position.y = 1.35
     var bark := StandardMaterial3D.new()
-    bark.albedo_color = Color("#59402b")
+    bark.albedo_color = Color("#59402e")
     trunk.material_override = bark
-    add_child(trunk)
-    var crown := MeshInstance3D.new()
-    var crown_mesh := SphereMesh.new()
-    crown_mesh.radius = 1.65 * scale_factor
-    crown_mesh.height = 3.3 * scale_factor
-    crown.mesh = crown_mesh
-    crown.position = at + Vector3(0, 3.1 * scale_factor, 0)
-    var leaves := StandardMaterial3D.new()
-    leaves.albedo_color = Color("#1d5938")
-    leaves.roughness = 1.0
-    crown.material_override = leaves
-    add_child(crown)
+    tree.add_child(trunk)
+    for j in range(3):
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 1.5 - float(j) * 0.18
+        crown_mesh.height = 2.7 - float(j) * 0.25
+        crown.mesh = crown_mesh
+        crown.position = Vector3(0, 2.8 + float(j) * 0.75, 0)
+        var leaves := StandardMaterial3D.new()
+        leaves.albedo_color = [Color("#174b32"), Color("#23613b"), Color("#2c7043")].pick_random()
+        leaves.roughness = 1.0
+        crown.material_override = leaves
+        tree.add_child(crown)
+    add_child(tree)
 
 func _make_forest() -> void:
-    for i in range(110):
-        var z := -randf_range(8.0, 760.0)
+    for i in range(180):
+        var z := -randf_range(8.0, ROAD_LENGTH)
         var side := -1.0 if i % 2 == 0 else 1.0
-        var x := side * randf_range(9.0, 42.0)
-        _make_tree(Vector3(x, -0.35, z), randf_range(0.7, 1.5))
+        var x := _road_x(z) + side * randf_range(10.0, 38.0)
+        _make_tree(Vector3(x, -0.75, z), randf_range(0.75, 1.65))
 
 func _make_vehicle() -> void:
     car = CharacterBody3D.new()
-    car.position = Vector3(0, 0.8, 4)
+    car.position = Vector3(_road_x(4.0), 0.4, 4.0)
     add_child(car)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(1.85, 1.0, 3.8)
+    collision.shape = shape
+    car.add_child(collision)
     var body := MeshInstance3D.new()
     var body_mesh := BoxMesh.new()
-    body_mesh.size = Vector3(2.0, 0.75, 4.0)
+    body_mesh.size = Vector3(1.9, 0.68, 3.8)
     body.mesh = body_mesh
+    body.position.y = 0.1
     var paint := StandardMaterial3D.new()
-    paint.albedo_color = Color("#c43b2e")
-    paint.metallic = 0.35
-    paint.roughness = 0.32
+    paint.albedo_color = Color("#bd392c")
+    paint.metallic = 0.42
+    paint.roughness = 0.3
     body.material_override = paint
     car.add_child(body)
     var cabin := MeshInstance3D.new()
     var cabin_mesh := BoxMesh.new()
-    cabin_mesh.size = Vector3(1.55, 0.7, 1.8)
+    cabin_mesh.size = Vector3(1.48, 0.68, 1.7)
     cabin.mesh = cabin_mesh
-    cabin.position = Vector3(0, 0.68, -0.25)
+    cabin.position = Vector3(0, 0.73, -0.22)
     var glass := StandardMaterial3D.new()
-    glass.albedo_color = Color("#294653")
-    glass.metallic = 0.25
+    glass.albedo_color = Color("#244657")
+    glass.metallic = 0.35
+    glass.roughness = 0.2
     cabin.material_override = glass
     car.add_child(cabin)
+    for side in [-1.0, 1.0]:
+        for z in [-1.25, 1.25]:
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.39
+            wheel_mesh.bottom_radius = 0.39
+            wheel_mesh.height = 0.24
+            wheel.mesh = wheel_mesh
+            wheel.rotation_degrees.z = 90
+            wheel.position = Vector3(side * 0.96, -0.2, z)
+            var rubber := StandardMaterial3D.new()
+            rubber.albedo_color = Color("#151719")
+            wheel.material_override = rubber
+            car.add_child(wheel)
 
 func _make_camera() -> void:
     camera = Camera3D.new()
-    camera.position = Vector3(0, 6.5, 11)
+    camera.position = car.position + Vector3(0, 6.4, 10.5)
     camera.current = true
+    camera.fov = 72.0
     add_child(camera)
+    camera.look_at(car.position + Vector3(0, 0.7, -5.0), Vector3.UP)
 
 func _make_hud() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
     hud = Label.new()
-    hud.position = Vector2(24, 18)
-    hud.add_theme_font_size_override("font_size", 21)
+    hud.position = Vector2(22, 18)
+    hud.add_theme_font_size_override("font_size", 22)
     hud.add_theme_color_override("font_color", Color("#ffe0a0"))
     layer.add_child(hud)
-    var help := Label.new()
-    help.text = "W / ↑ ACCELERATE     S / ↓ BRAKE     A D / ← → STEER"
-    help.position = Vector2(24, 78)
-    help.add_theme_font_size_override("font_size", 15)
-    help.add_theme_color_override("font_color", Color.WHITE)
-    layer.add_child(help)
-    _add_touch_button(layer, "◀", Vector2(24, -112), "left")
-    _add_touch_button(layer, "▶", Vector2(112, -112), "right")
-    _add_touch_button(layer, "BRAKE", Vector2(-230, -112), "brake")
-    _add_touch_button(layer, "GO", Vector2(-112, -112), "go")
+    var hint := Label.new()
+    hint.text = "W / ↑ DRIVE     S / ↓ BRAKE     A D / ← → STEER"
+    hint.position = Vector2(22, 72)
+    hint.add_theme_font_size_override("font_size", 14)
+    hint.add_theme_color_override("font_color", Color.WHITE)
+    layer.add_child(hint)
+    _touch_button(layer, "◀", Vector2(22, -105), "left", false)
+    _touch_button(layer, "▶", Vector2(112, -105), "right", false)
+    _touch_button(layer, "BRAKE", Vector2(-218, -105), "brake", true)
+    _touch_button(layer, "DRIVE", Vector2(-110, -105), "go", true)
 
-func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String) -> void:
+func _touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String, right_side: bool) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(82, 64)
-    button.anchor_left = 0.0 if offset.x >= 0 else 1.0
+    button.custom_minimum_size = Vector2(84, 62)
+    button.anchor_left = 1.0 if right_side else 0.0
     button.anchor_right = button.anchor_left
     button.anchor_top = 1.0
     button.anchor_bottom = 1.0
@@ -183,13 +261,13 @@ func _physics_process(delta: float) -> void:
     elif braking:
         speed = move_toward(speed, 0.0, BRAKING * delta)
     else:
-        speed = move_toward(speed, 0.0, 5.0 * delta)
-    var steer_input := float(right) - float(left)
-    steering = move_toward(steering, steer_input, 3.0 * delta)
-    car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.15, 1.0)
-    var forward := -car.global_transform.basis.z
-    car.velocity = forward * speed
+        speed = move_toward(speed, 0.0, 4.5 * delta)
+    steering = move_toward(steering, float(right) - float(left), 3.4 * delta)
+    car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0)
+    car.velocity = -car.global_transform.basis.z * speed
     car.move_and_slide()
-    camera.global_position = camera.global_position.lerp(car.global_position + Vector3(0, 6.5, 11), 4.0 * delta)
-    camera.look_at(car.global_position + Vector3(0, 0.8, -5), Vector3.UP)
-    hud.text = "NEPAL JUNGLE DRIVE  |  MADE IN NEPAL 🇳🇵\nSPEED: %03d km/h" % int(absf(speed) * 3.6)
+    distance += absf(speed) * delta
+    var target := car.global_position + car.global_transform.basis * Vector3(0, 6.2, 10.5)
+    camera.global_position = camera.global_position.lerp(target, minf(5.0 * delta, 1.0))
+    camera.look_at(car.global_position + Vector3(0, 0.7, -5.0), Vector3.UP)
+    hud.text = "NEPAL JUNGLE DRIVE  |  MADE IN NEPAL 🇳🇵\nSPEED  %03d km/h     DISTANCE  %.2f km" % [int(absf(speed) * 3.6), distance / 1000.0]
