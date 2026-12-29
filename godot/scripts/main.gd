@@ -230,14 +230,32 @@ func _make_river_bridge() -> void:
     water_mesh.subdivide_depth = 8
     river_surface.mesh = water_mesh
     river_surface.position = Vector3(_road_x(river_z), -2.35, river_z)
-    var water := StandardMaterial3D.new()
-    water.albedo_color = Color("#287b83")
-    water.metallic = 0.22
-    water.roughness = 0.2
-    water.emission_enabled = true
-    water.emission = Color("#123b43")
-    water.emission_energy_multiplier = 0.16
-    river_surface.material_override = water
+    var water_shader := Shader.new()
+    water_shader.code = """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque;
+uniform vec4 deep_water : source_color = vec4(0.025, 0.19, 0.22, 1.0);
+uniform vec4 shallow_water : source_color = vec4(0.12, 0.42, 0.43, 1.0);
+void vertex() {
+    float wave_a = sin(VERTEX.x * 0.22 + TIME * 1.35) * 0.075;
+    float wave_b = sin(VERTEX.z * 0.48 - TIME * 1.8) * 0.035;
+    float wave_c = sin((VERTEX.x + VERTEX.z) * 0.12 + TIME * 0.8) * 0.045;
+    VERTEX.y += wave_a + wave_b + wave_c;
+}
+void fragment() {
+    float ripple = sin(UV.x * 115.0 + TIME * 2.2) * sin(UV.y * 72.0 - TIME * 1.7);
+    float depth_mix = clamp(0.38 + ripple * 0.09 + sin(UV.x * 18.0 + TIME * 0.35) * 0.12, 0.0, 1.0);
+    vec3 water_color = mix(deep_water.rgb, shallow_water.rgb, depth_mix);
+    float glint = smoothstep(0.91, 1.0, ripple * 0.5 + 0.5);
+    ALBEDO = water_color + vec3(glint * 0.22);
+    ROUGHNESS = 0.19;
+    METALLIC = 0.18;
+    SPECULAR = 0.82;
+}
+"""
+    var water_material := ShaderMaterial.new()
+    water_material.shader = water_shader
+    river_surface.material_override = water_material
     add_child(river_surface)
 
     bridge_body = StaticBody3D.new()

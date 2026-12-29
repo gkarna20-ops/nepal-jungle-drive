@@ -63,3 +63,9 @@ Target: Godot 4, Windows x64 and Android ARM64.
 ## Procedural Himalayan terrain pass
 - Replaced smooth sphere mountain placeholders with layered FastNoiseLite height meshes using elliptical mountain profiles, ridge variation, generated smooth normals and elevation-based forest/rock/snow vertex colours.
 - The terrain is still procedural art rather than scanned Nepal landscape data or production sculpted assets. It has no walkable/driveable collision yet; terrain collision, real satellite/heightmap reference, material layers, cliffs and vegetation scattering need additional passes.
+
+
+## Animated river water pass
+- Replaced the flat water tint with a procedural spatial shader: layered time-driven vertex waves, moving surface ripples, depth-colour variation and specular highlights.
+- Shader uses no external texture or licensed asset and is intentionally lightweight for the Android Compatibility renderer.
+- It remains stylized procedural water; riverbank sculpting, foam meshes, real flow maps and authored water audio are still future production-art tasks.
