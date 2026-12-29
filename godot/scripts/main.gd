@@ -40,12 +40,15 @@ var environment_profile: OptionButton
 var traffic_vehicles: Array[CharacterBody3D] = []
 var traffic_lanes: Array[float] = []
 var traffic_speeds: Array[float] = []
+var river_surface: MeshInstance3D
+var bridge_body: StaticBody3D
 
 func _ready() -> void:
     randomize()
     _make_world()
     _make_terrain()
     _make_road()
+    _make_river_bridge()
     _make_checkpoint_gates()
     _make_forest()
     _make_traffic()
@@ -166,6 +169,77 @@ func _make_road() -> void:
             line.position = Vector3(side * (ROAD_WIDTH * 0.47), 0.16, 0)
             line.material_override = edge_mat
             road_body.add_child(line)
+
+func _make_river_bridge() -> void:
+    # A river crossing with a drivable concrete deck, collision and guard rails.
+    var river_z := -400.0
+    river_surface = MeshInstance3D.new()
+    var water_mesh := PlaneMesh.new()
+    water_mesh.size = Vector2(180.0, 20.0)
+    water_mesh.subdivide_width = 48
+    water_mesh.subdivide_depth = 8
+    river_surface.mesh = water_mesh
+    river_surface.position = Vector3(_road_x(river_z), -2.35, river_z)
+    var water := StandardMaterial3D.new()
+    water.albedo_color = Color("#287b83")
+    water.metallic = 0.22
+    water.roughness = 0.2
+    water.emission_enabled = true
+    water.emission = Color("#123b43")
+    water.emission_energy_multiplier = 0.16
+    river_surface.material_override = water
+    add_child(river_surface)
+
+    bridge_body = StaticBody3D.new()
+    bridge_body.position = Vector3(_road_x(river_z), -0.43, river_z)
+    bridge_body.rotation.y = _road_yaw(river_z)
+    var deck := MeshInstance3D.new()
+    var deck_mesh := BoxMesh.new()
+    deck_mesh.size = Vector3(ROAD_WIDTH + 2.0, 0.5, 24.0)
+    deck.mesh = deck_mesh
+    var concrete := StandardMaterial3D.new()
+    concrete.albedo_color = Color("#777b76")
+    concrete.roughness = 0.88
+    deck.material_override = concrete
+    bridge_body.add_child(deck)
+    var deck_collision := CollisionShape3D.new()
+    var deck_shape := BoxShape3D.new()
+    deck_shape.size = deck_mesh.size
+    deck_collision.shape = deck_shape
+    bridge_body.add_child(deck_collision)
+
+    var rail_material := StandardMaterial3D.new()
+    rail_material.albedo_color = Color("#c1c5bd")
+    rail_material.metallic = 0.42
+    rail_material.roughness = 0.52
+    for side in [-1.0, 1.0]:
+        var rail := MeshInstance3D.new()
+        var rail_mesh := BoxMesh.new()
+        rail_mesh.size = Vector3(0.2, 0.9, 24.0)
+        rail.mesh = rail_mesh
+        rail.position = Vector3(side * (ROAD_WIDTH * 0.5 + 0.65), 0.65, 0)
+        rail.material_override = rail_material
+        bridge_body.add_child(rail)
+        var rail_collision := CollisionShape3D.new()
+        var rail_shape := BoxShape3D.new()
+        rail_shape.size = rail_mesh.size
+        rail_collision.shape = rail_shape
+        rail_collision.position = rail.position
+        bridge_body.add_child(rail_collision)
+
+    var pier_material := StandardMaterial3D.new()
+    pier_material.albedo_color = Color("#686e69")
+    pier_material.roughness = 0.94
+    for x_side in [-1.0, 1.0]:
+        for z_side in [-1.0, 1.0]:
+            var pier := MeshInstance3D.new()
+            var pier_mesh := BoxMesh.new()
+            pier_mesh.size = Vector3(0.9, 2.6, 0.9)
+            pier.mesh = pier_mesh
+            pier.position = Vector3(x_side * 5.0, -1.95, z_side * 8.5)
+            pier.material_override = pier_material
+            bridge_body.add_child(pier)
+    add_child(bridge_body)
 
 func _make_checkpoint_gates() -> void:
     var post_mat := StandardMaterial3D.new()

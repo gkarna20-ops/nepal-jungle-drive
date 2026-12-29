@@ -65,6 +65,9 @@ func _run_checks() -> void:
     if scene.get("traffic_vehicles") == null or scene.get("traffic_vehicles").size() != 4:
         _fail("AI traffic vehicles are missing.")
         return
+    if scene.get("river_surface") == null or scene.get("bridge_body") == null:
+        _fail("River crossing and drivable bridge are missing.")
+        return
 
     var mesh_count := _count_meshes(scene)
     if mesh_count < 200:

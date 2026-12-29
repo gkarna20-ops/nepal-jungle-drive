@@ -54,3 +54,5 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Curved road pieces and checkpoints align with the local road tangent. Selected bends have collision-enabled guardrail sections.
 - Four lightweight AI traffic cars follow the route in lane offsets and recycle at the far end.
 - These are development implementations, not yet calibrated or verified against real vehicle telemetry. Professional 3D asset production, richer traffic AI, bridges/rivers, audio, and physical-device testing remain.
+
+- Added a river crossing at the mountain route midpoint, with a drivable concrete bridge deck, collision, guard rails, support piers and a water surface. It is procedural placeholder art; production water shaders, riverbank terrain and high-resolution material textures are still needed.
