@@ -292,5 +292,5 @@ func _physics_process(delta: float) -> void:
     var target := car.global_position + car.global_transform.basis * Vector3(0, 6.2, 10.5)
     camera.global_position = camera.global_position.lerp(target, minf(5.0 * delta, 1.0))
     camera.look_at(car.global_position + Vector3(0, 0.7, -5.0), Vector3.UP)
-    var surface := "PAVED ROAD" if on_road else "OFF ROAD"
+    var surface := "PAVED ROAD" if on_road else "SLOW DOWN • OFF ROAD"
     hud.text = "NEPAL JUNGLE DRIVE  |  MADE IN NEPAL 🇳🇵\nSPEED  %03d km/h     DISTANCE  %.2f km     %s" % [int(absf(speed) * 3.6), distance / 1000.0, surface]
