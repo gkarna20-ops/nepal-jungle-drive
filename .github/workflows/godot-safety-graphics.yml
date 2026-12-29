@@ -1,0 +1,46 @@
+name: Godot Safety and Visual Checks
+
+on:
+  push:
+    branches: [godot-development]
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-safety-graphics.yml"
+  pull_request:
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-safety-graphics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-safety:
+    name: Static safety checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check source for risky APIs and embedded credentials
+        run: python3 godot/tools/security_check.py
+
+  visual-structure:
+    name: Godot scene and graphics structure smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Godot 4
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.4.1
+          use-dotnet: false
+      - name: Import project resources
+        run: godot --headless --editor --path godot --import --quit
+      - name: Check 3D scene, vehicle, camera, HUD and environment geometry
+        run: godot --headless --path godot --script res://tests/visual_smoke.gd
+      - name: Run startup smoke test
+        run: godot --headless --path godot --quit-after 8
