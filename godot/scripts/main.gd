@@ -18,6 +18,9 @@ var touch_left := false
 var touch_right := false
 var touch_accel := false
 var touch_brake := false
+var gyro_enabled := false
+var gyro_center := 0.0
+var gyro_button: Button
 var distance := 0.0
 
 func _ready() -> void:
@@ -240,20 +243,37 @@ func _make_hud() -> void:
     hint.add_theme_font_size_override("font_size", 14)
     hint.add_theme_color_override("font_color", Color.WHITE)
     layer.add_child(hint)
-    _touch_button(layer, "◀", Vector2(22, -105), "left", false)
-    _touch_button(layer, "▶", Vector2(112, -105), "right", false)
-    _touch_button(layer, "BRAKE", Vector2(-218, -105), "brake", true)
-    _touch_button(layer, "DRIVE", Vector2(-110, -105), "go", true)
+
+    # Large, press-and-hold touch controls for mobile driving.
+    _touch_button(layer, "◀", Vector2(22, -112), "left", false)
+    _touch_button(layer, "▶", Vector2(116, -112), "right", false)
+    _touch_button(layer, "BRAKE", Vector2(-224, -112), "brake", true)
+    _touch_button(layer, "ACCEL", Vector2(-112, -112), "go", true)
+
+    gyro_button = Button.new()
+    gyro_button.text = "GYRO: OFF"
+    gyro_button.toggle_mode = true
+    gyro_button.custom_minimum_size = Vector2(116, 54)
+    gyro_button.anchor_left = 1.0
+    gyro_button.anchor_right = 1.0
+    gyro_button.position = Vector2(-136, 22)
+    gyro_button.focus_mode = Control.FOCUS_NONE
+    gyro_button.add_theme_font_size_override("font_size", 16)
+    gyro_button.toggled.connect(_set_gyro_enabled)
+    layer.add_child(gyro_button)
+    gyro_button.visible = OS.has_feature("mobile")
 
 func _touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String, right_side: bool) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(84, 62)
+    button.custom_minimum_size = Vector2(94, 72) if action == "left" or action == "right" else Vector2(104, 72)
     button.anchor_left = 1.0 if right_side else 0.0
     button.anchor_right = button.anchor_left
     button.anchor_top = 1.0
     button.anchor_bottom = 1.0
     button.position = offset
+    button.focus_mode = Control.FOCUS_NONE
+    button.add_theme_font_size_override("font_size", 17)
     button.button_down.connect(func(): _set_touch(action, true))
     button.button_up.connect(func(): _set_touch(action, false))
     layer.add_child(button)
@@ -264,6 +284,12 @@ func _set_touch(action: String, pressed: bool) -> void:
         "right": touch_right = pressed
         "go": touch_accel = pressed
         "brake": touch_brake = pressed
+
+func _set_gyro_enabled(enabled: bool) -> void:
+    gyro_enabled = enabled
+    gyro_center = Input.get_gravity().x
+    if gyro_button != null:
+        gyro_button.text = "GYRO: ON" if enabled else "GYRO: OFF"
 
 func _physics_process(delta: float) -> void:
     var accelerating := Input.is_action_pressed("accelerate") or touch_accel
@@ -287,7 +313,15 @@ func _physics_process(delta: float) -> void:
     else:
         speed = move_toward(speed, 0.0, (4.5 if on_road else 9.0) * delta)
 
-    steering = move_toward(steering, float(right) - float(left), 3.4 * delta)
+    var steer_input := float(right) - float(left)
+    if gyro_enabled and OS.has_feature("mobile"):
+        # Gravity sensor tilt acts as tilt steering; buttons remain available as override.
+        var tilt := Input.get_gravity().x - gyro_center
+        var tilt_value := 0.0 if absf(tilt) < 0.10 else clampf(tilt * 0.24, -1.0, 1.0)
+        steer_input = tilt_value
+        if left or right:
+            steer_input = float(right) - float(left)
+    steering = move_toward(steering, steer_input, 3.4 * delta)
     var direction_sign := -1.0 if speed < 0.0 else 1.0
     car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0) * direction_sign
     car.velocity.x = -car.global_transform.basis.z.x * speed
