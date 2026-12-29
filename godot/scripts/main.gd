@@ -51,6 +51,12 @@ func _ready() -> void:
 func _road_x(z: float) -> float:
     return sin(-z * 0.006) * 15.0 + sin(-z * 0.017) * 4.0
 
+func _road_yaw(z: float) -> float:
+    # Align each road segment with the local road tangent instead of leaving
+    # every segment axis-aligned on a curved mountain route.
+    var derivative := -0.09 * cos(-z * 0.006) - 0.068 * cos(-z * 0.017)
+    return atan(derivative)
+
 func _make_world() -> void:
     var world := WorldEnvironment.new()
     var env := Environment.new()
@@ -134,6 +140,7 @@ func _make_road() -> void:
         var center := Vector3(_road_x(z), -0.32, z)
         var road_body := StaticBody3D.new()
         road_body.position = center
+        road_body.rotation.y = _road_yaw(z)
         var road_mesh := BoxMesh.new()
         road_mesh.size = Vector3(ROAD_WIDTH, 0.28, 33.0)
         var road_visual := MeshInstance3D.new()
@@ -151,9 +158,9 @@ func _make_road() -> void:
             var line_mesh := BoxMesh.new()
             line_mesh.size = Vector3(0.16, 0.035, 32.0)
             line.mesh = line_mesh
-            line.position = center + Vector3(side * (ROAD_WIDTH * 0.47), 0.16, 0)
+            line.position = Vector3(side * (ROAD_WIDTH * 0.47), 0.16, 0)
             line.material_override = edge_mat
-            add_child(line)
+            road_body.add_child(line)
 
 func _make_checkpoint_gates() -> void:
     var post_mat := StandardMaterial3D.new()
@@ -167,6 +174,7 @@ func _make_checkpoint_gates() -> void:
         var z := -160.0 - float(index) * 160.0
         var gate := Node3D.new()
         gate.position = Vector3(_road_x(z), -0.2, z)
+        gate.rotation.y = _road_yaw(z)
         var left_post := MeshInstance3D.new()
         var post_mesh := BoxMesh.new()
         post_mesh.size = Vector3(0.38, 4.0, 0.38)
@@ -225,12 +233,38 @@ func _make_tree(at: Vector3, size: float) -> void:
         tree.add_child(crown)
     add_child(tree)
 
+func _make_roadside_barrier(z: float, side: float) -> void:
+    var barrier := StaticBody3D.new()
+    barrier.position = Vector3(_road_x(z) + side * (ROAD_WIDTH * 0.66), 0.35, z)
+    barrier.rotation.y = _road_yaw(z)
+    var rail := MeshInstance3D.new()
+    var rail_mesh := BoxMesh.new()
+    rail_mesh.size = Vector3(0.22, 0.28, 18.0)
+    rail.mesh = rail_mesh
+    var metal := StandardMaterial3D.new()
+    metal.albedo_color = Color("#777f80")
+    metal.metallic = 0.72
+    metal.roughness = 0.38
+    rail.material_override = metal
+    barrier.add_child(rail)
+    var shape := CollisionShape3D.new()
+    var box := BoxShape3D.new()
+    box.size = rail_mesh.size
+    shape.shape = box
+    barrier.add_child(shape)
+    add_child(barrier)
+
 func _make_forest() -> void:
     for i in range(180):
         var z := -randf_range(8.0, ROAD_LENGTH)
         var side := -1.0 if i % 2 == 0 else 1.0
         var x := _road_x(z) + side * randf_range(10.0, 38.0)
         _make_tree(Vector3(x, -0.75, z), randf_range(0.75, 1.65))
+    # Guard rails are placed on selected exposed bends; collision is enabled.
+    for i in range(24):
+        var z_barrier := -float(i) * 32.0 - 28.0
+        var exposed_side := -1.0 if i % 2 == 0 else 1.0
+        _make_roadside_barrier(z_barrier, exposed_side)
 
 func _make_vehicle() -> void:
     car = VehicleBody3D.new()
