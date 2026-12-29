@@ -564,8 +564,6 @@ func _physics_process(delta: float) -> void:
     var surface_grip := 1.65 if on_road else 0.72
     for wheel in wheel_nodes:
         wheel.friction_slip = surface_grip
-        wheel.brake = car.brake
-        wheel.engine_force = car.engine_force if wheel.use_as_traction else 0.0
 
 
     distance += absf(speed) * delta
