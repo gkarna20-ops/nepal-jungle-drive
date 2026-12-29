@@ -14,8 +14,8 @@ func _run_checks() -> void:
     await process_frame
     await process_frame
 
-    if scene.get("car") == null or not (scene.get("car") is CharacterBody3D):
-        _fail("Vehicle node is missing or has the wrong type.")
+    if scene.get("car") == null or not (scene.get("car") is VehicleBody3D):
+        _fail("Suspension-enabled VehicleBody3D is missing or has the wrong type.")
         return
     if scene.get("camera") == null or not (scene.get("camera") is Camera3D):
         _fail("Follow camera is missing.")
@@ -30,7 +30,14 @@ func _run_checks() -> void:
         _fail("Camera view toggle is missing.")
         return
     if scene.get("wheel_nodes") == null or scene.get("wheel_nodes").size() != 4:
-        _fail("Vehicle wheel visuals are incomplete.")
+        _fail("Four suspension wheel nodes are required.")
+        return
+    for wheel in scene.get("wheel_nodes"):
+        if not (wheel is VehicleWheel3D):
+            _fail("A vehicle wheel is not a physics suspension wheel.")
+            return
+    if not scene.get("wheel_nodes")[0].use_as_steering or not scene.get("wheel_nodes")[0].use_as_traction:
+        _fail("Front steering and traction configuration is missing.")
         return
     if scene.get("plate_nodes") == null or scene.get("plate_nodes").size() != 2:
         _fail("Nepali registration plates are missing from the vehicle.")

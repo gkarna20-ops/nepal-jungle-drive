@@ -3,13 +3,12 @@ extends Node3D
 const ROAD_WIDTH := 11.0
 const ROAD_LENGTH := 820.0
 const MAX_SPEED := 32.0
-const ACCELERATION := 17.0
-const BRAKING := 30.0
-const TURN_RATE := 1.55
-const GRAVITY := 24.0
-const REVERSE_SPEED := 9.0
+const ENGINE_FORCE := 5200.0
+const REVERSE_FORCE := 2600.0
+const BRAKE_FORCE := 75.0
+const MAX_STEERING_ANGLE := 0.48
 
-var car: CharacterBody3D
+var car: VehicleBody3D
 var camera: Camera3D
 var hud: Label
 var speed := 0.0
@@ -23,7 +22,7 @@ var gyro_center := 0.0
 var gyro_button: Button
 var camera_button: Button
 var camera_mode := 0
-var wheel_nodes: Array[MeshInstance3D] = []
+var wheel_nodes: Array[VehicleWheel3D] = []
 var brake_lights: Array[MeshInstance3D] = []
 var plate_nodes: Array[Label3D] = []
 var steering_visual: Button
@@ -234,8 +233,13 @@ func _make_forest() -> void:
         _make_tree(Vector3(x, -0.75, z), randf_range(0.75, 1.65))
 
 func _make_vehicle() -> void:
-    car = CharacterBody3D.new()
-    car.position = Vector3(_road_x(4.0), 0.4, 4.0)
+    car = VehicleBody3D.new()
+    car.position = Vector3(_road_x(4.0), 0.3, 4.0)
+    car.mass = 1450.0
+    car.linear_damp = 0.08
+    car.angular_damp = 1.2
+    car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+    car.center_of_mass = Vector3(0, -0.32, 0)
     add_child(car)
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -266,19 +270,31 @@ func _make_vehicle() -> void:
     car.add_child(cabin)
     for side in [-1.0, 1.0]:
         for z in [-1.25, 1.25]:
-            var wheel := MeshInstance3D.new()
+            var wheel := VehicleWheel3D.new()
+            wheel.position = Vector3(side * 0.96, -0.05, z)
+            wheel.wheel_radius = 0.39
+            wheel.wheel_rest_length = 0.18
+            wheel.suspension_travel = 0.22
+            wheel.suspension_stiffness = 28.0
+            wheel.damping_compression = 0.82
+            wheel.damping_relaxation = 0.9
+            wheel.friction_slip = 1.65
+            wheel.wheel_roll_influence = 0.08
+            wheel.use_as_traction = true
+            wheel.use_as_steering = z < 0.0
+            car.add_child(wheel)
+            var wheel_visual := MeshInstance3D.new()
             var wheel_mesh := CylinderMesh.new()
             wheel_mesh.top_radius = 0.39
             wheel_mesh.bottom_radius = 0.39
             wheel_mesh.height = 0.24
-            wheel.mesh = wheel_mesh
-            wheel.rotation_degrees.z = 90
-            wheel.position = Vector3(side * 0.96, -0.2, z)
+            wheel_visual.mesh = wheel_mesh
+            wheel_visual.rotation_degrees.z = 90
             var rubber := StandardMaterial3D.new()
             rubber.albedo_color = Color("#151719")
             rubber.roughness = 0.92
-            wheel.material_override = rubber
-            car.add_child(wheel)
+            wheel_visual.material_override = rubber
+            wheel.add_child(wheel_visual)
             wheel_nodes.append(wheel)
 
     # Front bumper, grille, headlamps and rear brake lamps add vehicle definition.
@@ -513,49 +529,44 @@ func _physics_process(delta: float) -> void:
     var right := Input.is_action_pressed("steer_right") or touch_right
     var road_offset := absf(car.global_position.x - _road_x(car.global_position.z))
     var on_road := road_offset <= ROAD_WIDTH * 0.58
-    var target_speed := MAX_SPEED if on_road else MAX_SPEED * 0.42
-    if fuel <= 0.0:
-        target_speed = 0.0
-
-    if accelerating:
-        if speed < 0.0:
-            speed = move_toward(speed, 0.0, BRAKING * delta)
-        else:
-            speed = move_toward(speed, target_speed, ACCELERATION * (1.0 if on_road else 0.55) * delta)
-    elif braking:
-        if speed > 0.0:
-            speed = move_toward(speed, 0.0, BRAKING * delta)
-        else:
-            speed = move_toward(speed, -REVERSE_SPEED, ACCELERATION * 0.45 * delta)
-    else:
-        speed = move_toward(speed, 0.0, (4.5 if on_road else 9.0) * delta)
+    speed = -car.linear_velocity.dot(car.global_transform.basis.z)
 
     var steer_input := float(right) - float(left)
     if gyro_enabled and OS.has_feature("mobile"):
-        # Gravity sensor tilt acts as tilt steering; buttons remain available as override.
         var tilt := Input.get_gravity().x - gyro_center
         var tilt_value := 0.0 if absf(tilt) < 0.10 else clampf(tilt * 0.24, -1.0, 1.0)
         steer_input = tilt_value
         if left or right:
             steer_input = float(right) - float(left)
-    steering = move_toward(steering, steer_input, 3.4 * delta)
+    steering = move_toward(steering, steer_input, 2.8 * delta)
     if steering_visual != null:
         steering_visual.rotation = -steering * 0.72
-    var direction_sign := -1.0 if speed < 0.0 else 1.0
-    car.rotation.y -= steering * TURN_RATE * delta * clampf(absf(speed) / MAX_SPEED, 0.12, 1.0) * direction_sign
-    # Simplified tyre model: lateral slip is resisted by available road grip.
-    # Off-road surfaces have substantially less grip, so the vehicle slides wider.
-    var forward_axis := -car.global_transform.basis.z
-    var right_axis := car.global_transform.basis.x
-    var tyre_grip := 14.0 if on_road else 3.4
-    var lateral_target := -steering * absf(speed) * 0.16
-    lateral_speed = move_toward(lateral_speed, lateral_target, tyre_grip * delta)
-    car.velocity.x = forward_axis.x * speed + right_axis.x * lateral_speed
-    car.velocity.z = forward_axis.z * speed + right_axis.z * lateral_speed
-    car.velocity.y -= GRAVITY * delta
-    car.move_and_slide()
-    if car.is_on_floor() and car.velocity.y < 0.0:
-        car.velocity.y = -0.5
+    car.steering = -steering * MAX_STEERING_ANGLE * clampf(absf(speed) / 8.0, 0.18, 1.0)
+
+    # Engine, brake and reverse forces are applied through the vehicle physics body.
+    car.engine_force = 0.0
+    car.brake = 0.0
+    if fuel > 0.0:
+        if accelerating:
+            if speed < -0.8:
+                car.brake = BRAKE_FORCE
+            else:
+                car.engine_force = ENGINE_FORCE if on_road else ENGINE_FORCE * 0.62
+        elif braking:
+            if speed > 0.8:
+                car.brake = BRAKE_FORCE
+            else:
+                car.engine_force = -REVERSE_FORCE
+    elif absf(speed) > 0.1:
+        car.brake = BRAKE_FORCE * 0.7
+
+    # Surface friction changes tyre slip behaviour between asphalt and loose ground.
+    var surface_grip := 1.65 if on_road else 0.72
+    for wheel in wheel_nodes:
+        wheel.friction_slip = surface_grip
+        wheel.brake = car.brake
+        wheel.engine_force = car.engine_force if wheel.use_as_traction else 0.0
+
 
     distance += absf(speed) * delta
     fuel = maxf(fuel - absf(speed) * delta * 0.0008, 0.0)
@@ -564,8 +575,7 @@ func _physics_process(delta: float) -> void:
         checkpoint_z -= 160.0
         if checkpoint_index >= checkpoint_gates.size():
             mission_complete = true
-    for wheel in wheel_nodes:
-        wheel.rotate_x(speed * delta * 0.75)
+    speed = -car.linear_velocity.dot(car.global_transform.basis.z)
     for lamp in brake_lights:
         lamp.visible = true
         var lamp_material := lamp.material_override as StandardMaterial3D

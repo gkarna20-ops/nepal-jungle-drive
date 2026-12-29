@@ -50,3 +50,10 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - Added a tyre-grip/lateral-slip approximation: steering produces lateral velocity, with stronger recovery on paved road and lower grip off-road. This is a handling model improvement, not a replacement for a calibrated RigidBody/VehicleBody suspension system.
 - Added Low / Medium / High / Ultra graphics selection. Mobile is capped at High to avoid enabling desktop-only post-processing; desktop Ultra enables glow, SSAO and a longer shadow distance.
 - The settings currently adjust environment lighting, shadows, fog and post-processing. Dynamic resolution scaling, GPU timing, thermal telemetry and device-specific tuning remain future work.
+
+
+## Suspension physics milestone (development)
+- Replaced the arcade CharacterBody movement with Godot VehicleBody3D and four VehicleWheel3D suspension wheels.
+- Tuned a 1,450 kg vehicle mass, lowered centre of mass, suspension travel/stiffness/damping, wheel radius and wheel roll influence.
+- Front wheels steer; all four wheels provide traction. Engine, braking and reverse forces now pass through the vehicle physics body. Tyre friction is reduced off-road to allow more slip.
+- This is a first physics integration, not yet a validated real-world vehicle model. Suspension tuning, braking distances, rollover behaviour, slopes, wheel contact and mobile performance still require in-engine and device tests.
