@@ -25,3 +25,15 @@ Developer: Ganesh Karna
 Made in Nepal 🇳🇵
 
 This remains an early playable foundation, not a finished realistic simulator. Vehicle physics, terrain elevation, road networks, missions, audio, performance tuning, and export signing remain in development.
+
+
+## Download Android and Windows test builds
+
+Every successful run of the **Nepal Jungle Drive — Android and Windows Builds** workflow uploads:
+- `Nepal-Jungle-Drive-Android-APK` — ARM64 Android debug/test APK.
+- `Nepal-Jungle-Drive-Windows-EXE` — Windows 64-bit executable.
+- `Nepal-Jungle-Drive-SHA256` — checksum file.
+
+Open the repository's Actions tab, select the latest successful build workflow, scroll to **Artifacts**, and download the required ZIP. Extract the ZIP to get the APK or EXE. Artifacts are retained for 30 days.
+
+The Android APK is currently a debug/test build. A signed public release requires a private release keystore configured as GitHub Actions secrets; never commit the keystore or its passwords. The Windows EXE is a development build and may show a SmartScreen warning because it is not code-signed.
