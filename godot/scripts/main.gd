@@ -48,6 +48,12 @@ var horn_active := false
 var engine_phase := 0.0
 var horn_phase := 0.0
 var horn_button: Button
+var rain_particles: GPUParticles3D
+var weather_button: Button
+var time_button: Button
+var rain_enabled := false
+var night_mode := false
+var sky_material: ProceduralSkyMaterial
 
 func _ready() -> void:
     randomize()
@@ -82,6 +88,7 @@ func _make_world() -> void:
     sky_mat.sky_horizon_color = Color("#b8c8c2")
     sky_mat.ground_bottom_color = Color("#263b32")
     sky_mat.ground_horizon_color = Color("#7d8b79")
+    sky_material = sky_mat
     sky.sky_material = sky_mat
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -810,6 +817,27 @@ func _make_hud() -> void:
     horn_button.button_up.connect(func(): _set_horn(false))
     layer.add_child(horn_button)
 
+    time_button = Button.new()
+    time_button.text = "TIME: DAY"
+    time_button.custom_minimum_size = Vector2(116, 44)
+    time_button.anchor_left = 1.0
+    time_button.anchor_right = 1.0
+    time_button.position = Vector2(-136, 202)
+    time_button.focus_mode = Control.FOCUS_NONE
+    time_button.pressed.connect(_toggle_time_of_day)
+    layer.add_child(time_button)
+
+    weather_button = Button.new()
+    weather_button.text = "WEATHER: CLEAR"
+    weather_button.custom_minimum_size = Vector2(150, 44)
+    weather_button.anchor_left = 1.0
+    weather_button.anchor_right = 1.0
+    weather_button.position = Vector2(-170, 252)
+    weather_button.focus_mode = Control.FOCUS_NONE
+    weather_button.pressed.connect(_toggle_weather)
+    layer.add_child(weather_button)
+    _make_rain_system()
+
 func _apply_graphics_preset(index: int) -> void:
     if world_environment == null or sun_light == null:
         return
@@ -843,6 +871,77 @@ func _toggle_camera() -> void:
     camera_mode = 1 - camera_mode
     if camera_button != null:
         camera_button.text = "CHASE VIEW" if camera_mode == 1 else "COCKPIT VIEW"
+
+func _toggle_time_of_day() -> void:
+    night_mode = not night_mode
+    if night_mode:
+        sun_light.light_energy = 0.18
+        sun_light.rotation_degrees = Vector3(-12, -48, 0)
+        world_environment.environment.ambient_light_color = Color("#26384e")
+        world_environment.environment.ambient_light_energy = 0.38
+        world_environment.environment.fog_light_color = Color("#344657")
+        sky_material.sky_top_color = Color("#07152c")
+        sky_material.sky_horizon_color = Color("#34465a")
+        sky_material.ground_bottom_color = Color("#111b1c")
+        sky_material.ground_horizon_color = Color("#263a3c")
+        if time_button != null:
+            time_button.text = "TIME: NIGHT"
+    else:
+        sun_light.light_energy = 1.15 if OS.has_feature("mobile") else 1.35
+        sun_light.rotation_degrees = Vector3(-42, -32, 0)
+        world_environment.environment.ambient_light_color = Color(0.62, 0.69, 0.72)
+        world_environment.environment.ambient_light_energy = 1.0 if OS.has_feature("mobile") else 0.82
+        world_environment.environment.fog_light_color = Color("#aab8ad")
+        sky_material.sky_top_color = Color("#35658a")
+        sky_material.sky_horizon_color = Color("#b8c8c2")
+        sky_material.ground_bottom_color = Color("#263b32")
+        sky_material.ground_horizon_color = Color("#7d8b79")
+        if time_button != null:
+            time_button.text = "TIME: DAY"
+
+func _make_rain_system() -> void:
+    rain_particles = GPUParticles3D.new()
+    rain_particles.amount = 900
+    rain_particles.lifetime = 1.35
+    rain_particles.preprocess = 0.8
+    rain_particles.emitting = false
+    rain_particles.local_coords = false
+    var process := ParticleProcessMaterial.new()
+    process.direction = Vector3(0.0, -1.0, 0.0)
+    process.spread = 5.0
+    process.gravity = Vector3(0.0, -20.0, 0.0)
+    process.initial_velocity_min = 20.0
+    process.initial_velocity_max = 27.0
+    process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+    process.emission_box_extents = Vector3(34.0, 12.0, 34.0)
+    rain_particles.process_material = process
+    var rain_drop := QuadMesh.new()
+    rain_drop.size = Vector2(0.025, 0.52)
+    var rain_material := StandardMaterial3D.new()
+    rain_material.albedo_color = Color(0.62, 0.76, 0.88, 0.62)
+    rain_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    rain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    rain_drop.material = rain_material
+    rain_particles.draw_pass_1 = rain_drop
+    add_child(rain_particles)
+
+func _toggle_weather() -> void:
+    rain_enabled = not rain_enabled
+    if rain_particles != null:
+        rain_particles.emitting = rain_enabled
+    var env := world_environment.environment
+    if rain_enabled:
+        env.fog_density = 0.0038 if OS.has_feature("mobile") else 0.0045
+        env.fog_light_color = Color("#687d88")
+        sun_light.light_energy = 0.58 if not night_mode else 0.10
+        if weather_button != null:
+            weather_button.text = "WEATHER: RAIN"
+    else:
+        env.fog_density = 0.0015 if OS.has_feature("mobile") else 0.0018
+        env.fog_light_color = Color("#aab8ad") if not night_mode else Color("#344657")
+        sun_light.light_energy = (1.15 if OS.has_feature("mobile") else 1.35) if not night_mode else 0.18
+        if weather_button != null:
+            weather_button.text = "WEATHER: CLEAR"
 
 func _touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String, right_side: bool) -> void:
     var button := Button.new()
@@ -889,6 +988,8 @@ func _update_traffic(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
     _update_traffic(delta)
+    if rain_particles != null and car != null:
+        rain_particles.global_position = car.global_position + Vector3(0.0, 11.0, 0.0)
     var accelerating := Input.is_action_pressed("accelerate") or touch_accel
     var braking := Input.is_action_pressed("brake") or touch_brake
     var left := Input.is_action_pressed("steer_left") or touch_left
