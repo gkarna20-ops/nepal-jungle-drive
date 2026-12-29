@@ -226,7 +226,7 @@ func _make_hud() -> void:
     hud.add_theme_color_override("font_color", Color("#ffe0a0"))
     layer.add_child(hud)
     var hint := Label.new()
-    hint.text = "W / ↑ DRIVE     S / ↓ BRAKE     A D / ← → STEER"
+    hint.text = "W / ↑ ACCELERATE     S / ↓ BRAKE / REVERSE     A D / ← → STEER"
     hint.position = Vector2(22, 72)
     hint.add_theme_font_size_override("font_size", 14)
     hint.add_theme_color_override("font_color", Color.WHITE)
