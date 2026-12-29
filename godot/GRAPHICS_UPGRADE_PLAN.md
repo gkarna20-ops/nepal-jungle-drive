@@ -56,3 +56,5 @@ Target: Godot 4, Windows x64 and Android ARM64.
 - These are development implementations, not yet calibrated or verified against real vehicle telemetry. Professional 3D asset production, richer traffic AI, bridges/rivers, audio, and physical-device testing remain.
 
 - Added a river crossing at the mountain route midpoint, with a drivable concrete bridge deck, collision, guard rails, support piers and a water surface. It is procedural placeholder art; production water shaders, riverbank terrain and high-resolution material textures are still needed.
+
+- Added procedural 3D engine-loop and horn sound generation using AudioStreamGenerator, plus a press-and-hold horn control. These are synthesized placeholder tones, not recorded vehicle audio; authentic engine, gear, tyre, wind, water and forest sound libraries remain a production asset task.

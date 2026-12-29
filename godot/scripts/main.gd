@@ -42,6 +42,12 @@ var traffic_lanes: Array[float] = []
 var traffic_speeds: Array[float] = []
 var river_surface: MeshInstance3D
 var bridge_body: StaticBody3D
+var engine_player: AudioStreamPlayer3D
+var horn_player: AudioStreamPlayer3D
+var horn_active := false
+var engine_phase := 0.0
+var horn_phase := 0.0
+var horn_button: Button
 
 func _ready() -> void:
     randomize()
@@ -53,6 +59,7 @@ func _ready() -> void:
     _make_forest()
     _make_traffic()
     _make_vehicle()
+    _make_audio()
     _make_camera()
     _make_hud()
 
@@ -533,6 +540,61 @@ func _add_nepal_plate(at: Vector3, facing: float) -> void:
     car.add_child(registration)
     plate_nodes.append(registration)
 
+func _make_audio() -> void:
+    # Procedural engine and horn tones avoid bundling unlicensed audio samples.
+    var engine_stream := AudioStreamGenerator.new()
+    engine_stream.mix_rate = 22050
+    engine_stream.buffer_length = 0.18
+    engine_player = AudioStreamPlayer3D.new()
+    engine_player.stream = engine_stream
+    engine_player.volume_db = -8.0
+    engine_player.unit_size = 8.0
+    car.add_child(engine_player)
+    engine_player.play()
+
+    var horn_stream := AudioStreamGenerator.new()
+    horn_stream.mix_rate = 22050
+    horn_stream.buffer_length = 0.18
+    horn_player = AudioStreamPlayer3D.new()
+    horn_player.stream = horn_stream
+    horn_player.volume_db = -2.0
+    horn_player.unit_size = 12.0
+    car.add_child(horn_player)
+
+func _set_horn(active: bool) -> void:
+    horn_active = active
+    if horn_player == null:
+        return
+    if active and not horn_player.playing:
+        horn_player.play()
+    elif not active and horn_player.playing:
+        horn_player.stop()
+
+func _process(_delta: float) -> void:
+    if engine_player != null and engine_player.playing:
+        var engine_playback := engine_player.get_stream_playback() as AudioStreamGeneratorPlayback
+        if engine_playback != null:
+            var engine_frames := engine_playback.get_frames_available()
+            var engine_buffer := PackedVector2Array()
+            engine_buffer.resize(engine_frames)
+            var engine_frequency := 48.0 + absf(speed) * 4.2
+            for i in range(engine_frames):
+                var sample := sin(engine_phase) * 0.105 + sin(engine_phase * 2.0) * 0.035 + sin(engine_phase * 3.0) * 0.012
+                engine_buffer[i] = Vector2(sample, sample)
+                engine_phase = fposmod(engine_phase + TAU * engine_frequency / 22050.0, TAU)
+            engine_playback.push_buffer(engine_buffer)
+    if horn_active and horn_player != null and horn_player.playing:
+        var horn_playback := horn_player.get_stream_playback() as AudioStreamGeneratorPlayback
+        if horn_playback != null:
+            var horn_frames := horn_playback.get_frames_available()
+            var horn_buffer := PackedVector2Array()
+            horn_buffer.resize(horn_frames)
+            for i in range(horn_frames):
+                var sample := (sin(horn_phase) * 0.12 + sin(horn_phase * 1.26) * 0.08) * 0.72
+                horn_buffer[i] = Vector2(sample, sample)
+                horn_phase = fposmod(horn_phase + TAU * 440.0 / 22050.0, TAU)
+            horn_playback.push_buffer(horn_buffer)
+
 func _make_camera() -> void:
     camera = Camera3D.new()
     camera.position = car.position + Vector3(0, 6.4, 10.5)
@@ -614,6 +676,19 @@ func _make_hud() -> void:
     environment_profile.item_selected.connect(_apply_graphics_preset)
     layer.add_child(environment_profile)
     _apply_graphics_preset(environment_profile.selected)
+
+    horn_button = Button.new()
+    horn_button.text = "HORN"
+    horn_button.custom_minimum_size = Vector2(104, 58)
+    horn_button.anchor_left = 1.0
+    horn_button.anchor_right = 1.0
+    horn_button.anchor_top = 1.0
+    horn_button.anchor_bottom = 1.0
+    horn_button.position = Vector2(-112, -198)
+    horn_button.focus_mode = Control.FOCUS_NONE
+    horn_button.button_down.connect(func(): _set_horn(true))
+    horn_button.button_up.connect(func(): _set_horn(false))
+    layer.add_child(horn_button)
 
 func _apply_graphics_preset(index: int) -> void:
     if world_environment == null or sun_light == null:

@@ -68,6 +68,12 @@ func _run_checks() -> void:
     if scene.get("river_surface") == null or scene.get("bridge_body") == null:
         _fail("River crossing and drivable bridge are missing.")
         return
+    if scene.get("engine_player") == null or scene.get("horn_player") == null:
+        _fail("Engine and horn audio generators are missing.")
+        return
+    if scene.get("horn_button") == null or not (scene.get("horn_button") is Button):
+        _fail("Horn control is missing.")
+        return
 
     var mesh_count := _count_meshes(scene)
     if mesh_count < 200:
